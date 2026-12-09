@@ -33,32 +33,52 @@ export type SfxName =
 
 interface MusicboxStep {
   note: number | null;
+  dur?: number;
+  harmony?: number;
+  arp?: number;
   bass?: number;
   sparkle?: number;
   vel?: number;
 }
 
+interface JazzBassNote {
+  beat: number;
+  freq: number;
+  dur: number;
+  vel: number;
+}
+
 interface JazzBar {
-  bass: [number, number];
+  bass: JazzBassNote[];
   chord: number[];
   melody: Array<{ beat: number; freq: number; dur: number; vel: number }>;
 }
 
-// Note frequencies in Hz (warm F major / D minor storybook palette)
+// Note frequencies in Hz (warm F major / D minor winter storybook palette)
 const N = {
   C2: 65.41,
   D2: 73.42,
+  Eb2: 77.78,
+  E2: 82.41,
   F2: 87.31,
+  Fs2: 92.5,
   G2: 98.0,
+  Ab2: 103.83,
   A2: 110.0,
   Bb2: 116.54,
+  B2: 123.47,
   C3: 130.81,
+  Db3: 138.59,
   D3: 146.83,
+  Eb3: 155.56,
   E3: 164.81,
   F3: 174.61,
+  Fs3: 185.0,
   G3: 196.0,
+  Ab3: 207.65,
   A3: 220.0,
   Bb3: 233.08,
+  B3: 246.94,
   C4: 261.63,
   Db4: 277.18,
   D4: 293.66,
@@ -67,14 +87,19 @@ const N = {
   F4: 349.23,
   Fs4: 369.99,
   G4: 392.0,
+  Ab4: 415.3,
   A4: 440.0,
   Bb4: 466.16,
   B4: 493.88,
   C5: 523.25,
+  Db5: 554.37,
   D5: 587.33,
+  Eb5: 622.25,
   E5: 659.25,
   F5: 698.46,
+  Fs5: 739.99,
   G5: 783.99,
+  Ab5: 830.61,
   A5: 880.0,
   Bb5: 932.33,
   B5: 987.77,
@@ -89,137 +114,473 @@ const N = {
   D7: 2349.32,
 } as const;
 
-// 8-bar 6/8 celesta lullaby in F major / D minor warmth (48 eighth-note steps)
+// 32-bar 6/8 warm celesta music-box holiday suite in F major (192 eighth-note steps):
+// Bars 1-24: Tender "Silent Night" lullaby with warm 3rds/6ths & harp-like arpeggio bed
+// Bars 25-32: Joyful music-box "We Wish You a Merry Christmas" interlude resolving back to Fmaj9
 const MUSICBOX_SEQUENCE: MusicboxStep[] = [
-  // Bar 1: Fmaj7
-  { note: N.F4, bass: N.F3, vel: 0.9 },
-  { note: N.A4, vel: 0.72 },
-  { note: N.C5, vel: 0.85 },
-  { note: N.E5, sparkle: N.C6, vel: 0.95 },
-  { note: N.C5, vel: 0.7 },
-  { note: N.A4, vel: 0.65 },
-  // Bar 2: Dm9
-  { note: N.D4, bass: N.D3, vel: 0.88 },
-  { note: N.F4, vel: 0.72 },
-  { note: N.A4, vel: 0.82 },
-  { note: N.E5, vel: 0.92 },
-  { note: N.D5, vel: 0.75 },
-  { note: N.A4, vel: 0.68 },
-  // Bar 3: Bbmaj7
-  { note: N.Bb3, bass: N.Bb2, vel: 0.88 },
-  { note: N.D4, vel: 0.72 },
-  { note: N.F4, vel: 0.84 },
-  { note: N.A4, sparkle: N.F5, vel: 0.92 },
-  { note: N.G4, vel: 0.76 },
-  { note: N.F4, vel: 0.68 },
-  // Bar 4: C9sus4 -> C7
-  { note: N.C4, bass: N.C3, vel: 0.86 },
-  { note: N.F4, vel: 0.72 },
-  { note: N.G4, vel: 0.84 },
-  { note: N.Bb4, vel: 0.9 },
-  { note: N.A4, vel: 0.74 },
-  { note: N.G4, vel: 0.68 },
-  // Bar 5: Fmaj7 soaring
-  { note: N.F4, bass: N.F3, vel: 0.92 },
-  { note: N.C5, vel: 0.76 },
-  { note: N.F5, vel: 0.88 },
-  { note: N.A5, sparkle: N.C6, vel: 0.96 },
-  { note: N.G5, vel: 0.78 },
-  { note: N.E5, vel: 0.74 },
-  // Bar 6: Am7 -> Dm7
-  { note: N.E4, bass: N.A2, vel: 0.86 },
-  { note: N.A4, vel: 0.74 },
-  { note: N.C5, vel: 0.84 },
-  { note: N.F5, vel: 0.92 },
-  { note: N.E5, vel: 0.78 },
-  { note: N.D5, vel: 0.72 },
-  // Bar 7: Gm9
-  { note: N.G4, bass: N.G2, vel: 0.88 },
-  { note: N.Bb4, vel: 0.74 },
-  { note: N.D5, vel: 0.86 },
-  { note: N.A5, sparkle: N.F6, vel: 0.92 },
-  { note: N.G5, vel: 0.76 },
-  { note: N.D5, vel: 0.68 },
-  // Bar 8: C13 -> C7 resolution
-  { note: N.C4, bass: N.C3, vel: 0.86 },
-  { note: N.G4, vel: 0.74 },
-  { note: N.Bb4, vel: 0.84 },
-  { note: N.E5, vel: 0.9 },
-  { note: N.D5, vel: 0.75 },
-  { note: N.C5, vel: 0.68 },
+  // --- Silent Night (Bars 1-24) ---
+  // Bar 1 (F): Si-lent night
+  { note: N.C5, harmony: N.A4, bass: N.F3, dur: 1.5, vel: 0.92 },
+  { note: null, arp: N.C4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: N.D5, harmony: N.Bb4, dur: 0.72, vel: 0.8 },
+  { note: N.C5, harmony: N.A4, dur: 1.1, vel: 0.86 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 2 (F)
+  { note: N.A4, harmony: N.F4, bass: N.F3, dur: 1.95, vel: 0.88 },
+  { note: null, arp: N.C4, vel: 0.42 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: null, arp: N.C5, sparkle: N.F5, vel: 0.5 },
+  { note: null, arp: N.A4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.4 },
+  // Bar 3 (F): Ho-ly night
+  { note: N.C5, harmony: N.A4, bass: N.F3, dur: 1.5, vel: 0.9 },
+  { note: null, arp: N.C4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: N.D5, harmony: N.Bb4, dur: 0.72, vel: 0.78 },
+  { note: N.C5, harmony: N.A4, dur: 1.1, vel: 0.84 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 4 (Dm7 warmth)
+  { note: N.A4, harmony: N.F4, bass: N.D3, dur: 1.95, vel: 0.86 },
+  { note: null, arp: N.A3, vel: 0.42 },
+  { note: null, arp: N.D4, vel: 0.46 },
+  { note: null, arp: N.F4, sparkle: N.C6, vel: 0.48 },
+  { note: null, arp: N.A4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.4 },
+  // Bar 5 (C7): All is
+  { note: N.G5, harmony: N.Bb4, bass: N.C3, dur: 1.55, vel: 0.94 },
+  { note: null, arp: N.G4, vel: 0.45 },
+  { note: null, arp: N.C5, vel: 0.5 },
+  { note: null, arp: N.E5, vel: 0.46 },
+  { note: N.G5, harmony: N.Bb4, dur: 0.95, vel: 0.85 },
+  { note: null, arp: N.C5, vel: 0.42 },
+  // Bar 6 (C7): calm
+  { note: N.E5, harmony: N.Bb4, bass: N.C3, dur: 1.95, vel: 0.9 },
+  { note: null, arp: N.G4, vel: 0.42 },
+  { note: null, arp: N.C5, vel: 0.48 },
+  { note: null, arp: N.G5, sparkle: N.C6, vel: 0.46 },
+  { note: null, arp: N.E5, vel: 0.42 },
+  { note: null, arp: N.C5, vel: 0.4 },
+  // Bar 7 (F): All is
+  { note: N.F5, harmony: N.A4, bass: N.F3, dur: 1.55, vel: 0.94 },
+  { note: null, arp: N.C4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: null, arp: N.A4, vel: 0.46 },
+  { note: N.F5, harmony: N.A4, dur: 0.95, vel: 0.86 },
+  { note: null, arp: N.C5, vel: 0.42 },
+  // Bar 8 (F): bright
+  { note: N.C5, harmony: N.A4, bass: N.F3, dur: 1.95, vel: 0.9 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  { note: null, arp: N.A4, vel: 0.48 },
+  { note: null, arp: N.F5, sparkle: N.A5, vel: 0.48 },
+  { note: null, arp: N.C5, vel: 0.44 },
+  { note: null, arp: N.A4, vel: 0.4 },
+  // Bar 9 (Bbmaj7): Round yon
+  { note: N.D5, harmony: N.Bb4, bass: N.Bb2, dur: 1.55, vel: 0.92 },
+  { note: null, arp: N.F4, vel: 0.44 },
+  { note: null, arp: N.Bb4, vel: 0.48 },
+  { note: null, arp: N.D5, vel: 0.44 },
+  { note: N.D5, harmony: N.Bb4, dur: 0.95, vel: 0.85 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 10 (Bb): vir-gin mo-
+  { note: N.F5, harmony: N.D5, bass: N.Bb2, dur: 1.45, vel: 0.94 },
+  { note: null, arp: N.F4, vel: 0.44 },
+  { note: null, arp: N.Bb4, vel: 0.48 },
+  { note: N.E5, harmony: N.C5, dur: 0.72, vel: 0.82 },
+  { note: N.D5, harmony: N.Bb4, dur: 1.05, vel: 0.86 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 11 (F): -ther and
+  { note: N.C5, harmony: N.A4, bass: N.F3, dur: 1.45, vel: 0.9 },
+  { note: null, arp: N.C4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: N.D5, harmony: N.Bb4, dur: 0.72, vel: 0.8 },
+  { note: N.C5, harmony: N.A4, dur: 1.05, vel: 0.86 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 12 (F): child
+  { note: N.A4, harmony: N.F4, bass: N.F3, dur: 1.95, vel: 0.86 },
+  { note: null, arp: N.C4, vel: 0.42 },
+  { note: null, arp: N.F4, vel: 0.46 },
+  { note: null, arp: N.C5, sparkle: N.F5, vel: 0.48 },
+  { note: null, arp: N.A4, vel: 0.42 },
+  { note: null, arp: N.F4, vel: 0.4 },
+  // Bar 13 (Bbmaj7): Ho-ly
+  { note: N.D5, harmony: N.Bb4, bass: N.Bb2, dur: 1.55, vel: 0.92 },
+  { note: null, arp: N.F4, vel: 0.44 },
+  { note: null, arp: N.A4, vel: 0.48 },
+  { note: null, arp: N.Bb4, vel: 0.46 },
+  { note: N.D5, harmony: N.Bb4, dur: 0.95, vel: 0.86 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 14 (Gm7 -> Bb): in-fant so
+  { note: N.F5, harmony: N.D5, bass: N.G2, dur: 1.45, vel: 0.94 },
+  { note: null, arp: N.G4, vel: 0.44 },
+  { note: null, arp: N.Bb4, vel: 0.48 },
+  { note: N.E5, harmony: N.C5, dur: 0.72, vel: 0.82 },
+  { note: N.D5, harmony: N.Bb4, dur: 1.05, vel: 0.86 },
+  { note: null, arp: N.G4, vel: 0.42 },
+  // Bar 15 (F/C): ten-der and
+  { note: N.C5, harmony: N.A4, bass: N.C3, dur: 1.45, vel: 0.9 },
+  { note: null, arp: N.F4, vel: 0.44 },
+  { note: null, arp: N.A4, vel: 0.48 },
+  { note: N.D5, harmony: N.Bb4, dur: 0.72, vel: 0.8 },
+  { note: N.C5, harmony: N.A4, dur: 1.05, vel: 0.86 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  // Bar 16 (Dm7): mild
+  { note: N.A4, harmony: N.F4, bass: N.D3, dur: 1.95, vel: 0.88 },
+  { note: null, arp: N.A3, vel: 0.42 },
+  { note: null, arp: N.D4, vel: 0.46 },
+  { note: null, arp: N.C5, sparkle: N.A5, vel: 0.48 },
+  { note: null, arp: N.A4, vel: 0.42 },
+  { note: null, arp: N.F4, vel: 0.4 },
+  // Bar 17 (C7): Sleep in
+  { note: N.G5, harmony: N.E5, bass: N.C3, dur: 1.55, vel: 0.95 },
+  { note: null, arp: N.G4, vel: 0.45 },
+  { note: null, arp: N.Bb4, vel: 0.5 },
+  { note: null, arp: N.C5, vel: 0.46 },
+  { note: N.G5, harmony: N.E5, dur: 0.95, vel: 0.88 },
+  { note: null, arp: N.Bb4, vel: 0.44 },
+  // Bar 18 (C7): hea-ven-ly
+  { note: N.Bb5, harmony: N.E5, bass: N.C3, dur: 1.38, vel: 0.9 },
+  { note: null, arp: N.G4, vel: 0.44 },
+  { note: null, arp: N.C5, vel: 0.48 },
+  { note: N.G5, harmony: N.Bb4, dur: 0.74, vel: 0.84 },
+  { note: N.E5, harmony: N.Bb4, dur: 1.05, vel: 0.86 },
+  { note: null, arp: N.C5, vel: 0.42 },
+  // Bar 19 (F): peace
+  { note: N.F5, harmony: N.A4, bass: N.F3, dur: 1.95, vel: 0.94 },
+  { note: null, arp: N.C4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: null, arp: N.A4, vel: 0.5 },
+  { note: null, arp: N.C5, vel: 0.48 },
+  { note: null, arp: N.F5, vel: 0.44 },
+  // Bar 20 (Fmaj7 warm glow)
+  { note: N.A5, harmony: N.C5, bass: N.F3, dur: 2.0, sparkle: N.C6, vel: 0.9 },
+  { note: null, arp: N.F4, vel: 0.44 },
+  { note: null, arp: N.A4, vel: 0.48 },
+  { note: null, arp: N.E5, vel: 0.48 },
+  { note: null, arp: N.C5, vel: 0.44 },
+  { note: null, arp: N.A4, vel: 0.42 },
+  // Bar 21 (F/C): Sleep in
+  { note: N.F5, harmony: N.A4, bass: N.C3, dur: 1.4, vel: 0.9 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  { note: null, arp: N.A4, vel: 0.45 },
+  { note: N.C5, harmony: N.A4, dur: 0.74, vel: 0.8 },
+  { note: N.A4, harmony: N.F4, dur: 1.08, vel: 0.84 },
+  { note: null, arp: N.F4, vel: 0.4 },
+  // Bar 22 (C7): hea-ven-ly
+  { note: N.C5, harmony: N.E4, bass: N.C3, dur: 1.4, vel: 0.88 },
+  { note: null, arp: N.G4, vel: 0.42 },
+  { note: null, arp: N.Bb4, vel: 0.44 },
+  { note: N.Bb4, harmony: N.E4, dur: 0.74, vel: 0.8 },
+  { note: N.G4, harmony: N.E4, dur: 1.08, vel: 0.82 },
+  { note: null, arp: N.E4, vel: 0.38 },
+  // Bar 23 (F): peace
+  { note: N.F4, harmony: N.A4, bass: N.F2, dur: 2.15, vel: 0.9 },
+  { note: null, arp: N.C4, vel: 0.42 },
+  { note: null, arp: N.F4, vel: 0.46 },
+  { note: null, arp: N.A4, sparkle: N.F5, vel: 0.5 },
+  { note: null, arp: N.C5, vel: 0.44 },
+  { note: null, arp: N.A4, vel: 0.4 },
+  // Bar 24 (Fmaj9 breath -> pickup into We Wish You a Merry Christmas)
+  { note: null, arp: N.F4, bass: N.F3, vel: 0.46 },
+  { note: null, arp: N.A4, vel: 0.44 },
+  { note: null, arp: N.E5, vel: 0.44 },
+  { note: null, arp: N.C5, vel: 0.4 },
+  { note: N.C5, dur: 0.85, vel: 0.8 },
+  { note: null },
+
+  // --- We Wish You a Merry Christmas Music-Box Interlude (Bars 25-32) ---
+  // Bar 25 (F): wish you a Mer-ry
+  { note: N.F5, harmony: N.A4, bass: N.F3, dur: 1.05, vel: 0.92 },
+  { note: null, arp: N.C5, vel: 0.44 },
+  { note: N.F5, dur: 0.68, vel: 0.82 },
+  { note: N.G5, dur: 0.68, vel: 0.84 },
+  { note: N.F5, harmony: N.A4, dur: 0.68, vel: 0.82 },
+  { note: N.E5, dur: 0.68, vel: 0.78 },
+  // Bar 26 (Bb): Christ-mas, we
+  { note: N.D5, harmony: N.Bb4, bass: N.Bb2, dur: 1.08, vel: 0.9 },
+  { note: null, arp: N.F4, vel: 0.44 },
+  { note: N.D5, harmony: N.F4, dur: 1.02, vel: 0.84 },
+  { note: null, arp: N.Bb4, vel: 0.42 },
+  { note: N.D5, dur: 0.92, vel: 0.82 },
+  { note: null },
+  // Bar 27 (Gm7): wish you a Mer-ry
+  { note: N.G5, harmony: N.Bb4, bass: N.G2, dur: 1.05, vel: 0.92 },
+  { note: null, arp: N.D5, vel: 0.44 },
+  { note: N.G5, dur: 0.68, vel: 0.84 },
+  { note: N.A5, dur: 0.68, vel: 0.86 },
+  { note: N.G5, harmony: N.Bb4, dur: 0.68, vel: 0.84 },
+  { note: N.F5, dur: 0.68, vel: 0.8 },
+  // Bar 28 (C7): Christ-mas, we
+  { note: N.E5, harmony: N.Bb4, bass: N.C3, dur: 1.08, vel: 0.9 },
+  { note: null, arp: N.G4, vel: 0.44 },
+  { note: N.C5, harmony: N.G4, dur: 1.02, vel: 0.84 },
+  { note: null, arp: N.Bb4, vel: 0.42 },
+  { note: N.C5, dur: 0.92, vel: 0.82 },
+  { note: null },
+  // Bar 29 (F/A): wish you a Mer-ry
+  { note: N.A5, harmony: N.C5, bass: N.A2, dur: 1.05, vel: 0.9 },
+  { note: null, arp: N.F5, vel: 0.44 },
+  { note: N.A5, dur: 0.68, vel: 0.84 },
+  { note: N.Bb5, dur: 0.68, vel: 0.84 },
+  { note: N.A5, harmony: N.C5, dur: 0.68, vel: 0.82 },
+  { note: N.G5, dur: 0.68, vel: 0.8 },
+  // Bar 30 (Dm -> Bb): Christ-mas and a
+  { note: N.F5, harmony: N.A4, bass: N.D3, dur: 1.08, vel: 0.9 },
+  { note: null, arp: N.A4, vel: 0.44 },
+  { note: N.D5, harmony: N.Bb4, bass: N.Bb2, dur: 1.02, vel: 0.86 },
+  { note: null, arp: N.F4, vel: 0.42 },
+  { note: N.C5, dur: 0.68, vel: 0.8 },
+  { note: N.C5, dur: 0.68, vel: 0.82 },
+  // Bar 31 (Gm7 -> C7): Hap-py New
+  { note: N.D5, harmony: N.Bb4, bass: N.G2, dur: 1.08, vel: 0.88 },
+  { note: null, arp: N.G4, vel: 0.44 },
+  { note: N.G5, harmony: N.Bb4, bass: N.C3, dur: 1.08, vel: 0.9 },
+  { note: null, arp: N.C5, vel: 0.44 },
+  { note: N.E5, harmony: N.Bb4, dur: 1.08, vel: 0.88 },
+  { note: null, arp: N.C5, vel: 0.42 },
+  // Bar 32 (Fmaj9): Year! (gentle cadence leading smoothly back to Bar 1)
+  { note: N.F5, harmony: N.A4, bass: N.F3, dur: 2.05, sparkle: N.C6, vel: 0.94 },
+  { note: null, arp: N.C4, vel: 0.44 },
+  { note: null, arp: N.F4, vel: 0.48 },
+  { note: null, arp: N.A4, vel: 0.5 },
+  { note: null, arp: N.E5, vel: 0.46 },
+  { note: null, arp: N.C5, vel: 0.42 },
 ];
 
-// 8-bar cozy winter Rhodes jazz progression with gentle swing
+// 16-bar velvety lo-fi winter Rhodes jazz progression in F major:
+// Warm 7th/9th/13th voicings reharmonizing a laid-back swung "Jingle Bells" winter lounge motif
 const JAZZ_BARS: JazzBar[] = [
+  // Bar 1: Fmaj9 — "Jin-gle bells"
   {
-    bass: [N.F2, N.C3],
+    bass: [
+      { beat: 0, freq: N.F2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.C3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.E2, dur: 0.48, vel: 0.08 },
+    ],
     chord: [N.F3, N.A3, N.C4, N.E4, N.G4],
     melody: [
-      { beat: 1, freq: N.A4, dur: 0.55, vel: 0.7 },
-      { beat: 3, freq: N.C5, dur: 0.45, vel: 0.65 },
-      { beat: 6, freq: N.E5, dur: 0.7, vel: 0.72 },
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.A4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.A4, dur: 1.05, vel: 0.76 },
     ],
   },
+  // Bar 2: Dm9 — "Jin-gle bells"
   {
-    bass: [N.D2, N.A2],
+    bass: [
+      { beat: 0, freq: N.D2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.A2, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.C3, dur: 0.48, vel: 0.08 },
+    ],
     chord: [N.D3, N.F3, N.A3, N.C4, N.E4],
     melody: [
-      { beat: 0, freq: N.D5, dur: 0.6, vel: 0.68 },
-      { beat: 4, freq: N.C5, dur: 0.45, vel: 0.6 },
-      { beat: 6, freq: N.A4, dur: 0.65, vel: 0.65 },
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.A4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.A4, dur: 1.05, vel: 0.75 },
     ],
   },
+  // Bar 3: Gm9 — "Jin-gle all the..."
   {
-    bass: [N.G2, N.D3],
+    bass: [
+      { beat: 0, freq: N.G2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.D3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.Db3, dur: 0.48, vel: 0.08 },
+    ],
     chord: [N.G3, N.Bb3, N.D4, N.F4, N.A4],
     melody: [
-      { beat: 1, freq: N.Bb4, dur: 0.5, vel: 0.66 },
-      { beat: 3, freq: N.D5, dur: 0.55, vel: 0.7 },
-      { beat: 5, freq: N.F5, dur: 0.7, vel: 0.68 },
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.7 },
+      { beat: 2, freq: N.C5, dur: 0.62, vel: 0.76 },
+      { beat: 4, freq: N.F4, dur: 0.85, vel: 0.72 },
+      { beat: 7, freq: N.G4, dur: 0.4, vel: 0.66 },
     ],
   },
+  // Bar 4: C13 -> cozy Rhodes turnaround "...way!"
   {
-    bass: [N.C2, N.G2],
+    bass: [
+      { beat: 0, freq: N.C2, dur: 1.05, vel: 0.11 },
+      { beat: 4, freq: N.G2, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.Bb2, dur: 0.48, vel: 0.085 },
+    ],
     chord: [N.C3, N.E3, N.Bb3, N.D4, N.A4],
     melody: [
-      { beat: 0, freq: N.E5, dur: 0.55, vel: 0.7 },
-      { beat: 3, freq: N.D5, dur: 0.5, vel: 0.64 },
-      { beat: 6, freq: N.C5, dur: 0.6, vel: 0.62 },
+      { beat: 0, freq: N.A4, dur: 1.25, vel: 0.76 },
+      { beat: 5, freq: N.G4, dur: 0.48, vel: 0.58 },
+      { beat: 7, freq: N.F4, dur: 0.42, vel: 0.55 },
     ],
   },
+  // Bar 5: Bbmaj9 — "Oh what fun it"
   {
-    bass: [N.A2, N.E3],
+    bass: [
+      { beat: 0, freq: N.Bb2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.F3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.A2, dur: 0.48, vel: 0.08 },
+    ],
+    chord: [N.Bb2, N.F3, N.A3, N.C4, N.D4],
+    melody: [
+      { beat: 0, freq: N.Bb4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.Bb4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.Bb4, dur: 0.82, vel: 0.74 },
+      { beat: 7, freq: N.Bb4, dur: 0.4, vel: 0.64 },
+    ],
+  },
+  // Bar 6: F/A (warm 4-3 suspension) — "is to ride in a"
+  {
+    bass: [
+      { beat: 0, freq: N.A2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.E3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.Ab2, dur: 0.48, vel: 0.085 },
+    ],
+    chord: [N.A2, N.C3, N.F3, N.A3, N.C4],
+    melody: [
+      { beat: 0, freq: N.Bb4, dur: 0.55, vel: 0.72 },
+      { beat: 2, freq: N.A4, dur: 0.58, vel: 0.7 },
+      { beat: 4, freq: N.A4, dur: 0.55, vel: 0.68 },
+      { beat: 6, freq: N.A4, dur: 0.36, vel: 0.64 },
+      { beat: 7, freq: N.A4, dur: 0.36, vel: 0.64 },
+    ],
+  },
+  // Bar 7: G9 — "one-horse o-pen"
+  {
+    bass: [
+      { beat: 0, freq: N.G2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.D3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.F2, dur: 0.48, vel: 0.085 },
+    ],
+    chord: [N.G3, N.B3, N.D4, N.F4, N.A4],
+    melody: [
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.G4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.G4, dur: 0.58, vel: 0.68 },
+      { beat: 6, freq: N.A4, dur: 0.62, vel: 0.72 },
+    ],
+  },
+  // Bar 8: C13sus4 -> C7 — "sleigh!"
+  {
+    bass: [
+      { beat: 0, freq: N.C2, dur: 1.05, vel: 0.11 },
+      { beat: 4, freq: N.G2, dur: 0.7, vel: 0.095 },
+      { beat: 6, freq: N.E2, dur: 0.48, vel: 0.085 },
+    ],
+    chord: [N.C3, N.F3, N.Bb3, N.D4, N.A4],
+    melody: [
+      { beat: 0, freq: N.G4, dur: 1.05, vel: 0.74 },
+      { beat: 4, freq: N.C5, dur: 1.15, vel: 0.76 },
+    ],
+  },
+  // Bar 9: Fmaj9 — second phrase "Jin-gle bells"
+  {
+    bass: [
+      { beat: 0, freq: N.F2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.C3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.E2, dur: 0.48, vel: 0.08 },
+    ],
+    chord: [N.F3, N.A3, N.C4, N.E4, N.G4],
+    melody: [
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.A4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.A4, dur: 1.05, vel: 0.76 },
+    ],
+  },
+  // Bar 10: Dm9 — "Jin-gle bells"
+  {
+    bass: [
+      { beat: 0, freq: N.D2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.A2, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.C3, dur: 0.48, vel: 0.08 },
+    ],
+    chord: [N.D3, N.F3, N.A3, N.C4, N.E4],
+    melody: [
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.A4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.A4, dur: 1.05, vel: 0.75 },
+    ],
+  },
+  // Bar 11: Bbmaj9 — "Jin-gle all the..."
+  {
+    bass: [
+      { beat: 0, freq: N.Bb2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.F3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.A2, dur: 0.48, vel: 0.085 },
+    ],
+    chord: [N.Bb2, N.D3, N.F3, N.A3, N.C4],
+    melody: [
+      { beat: 0, freq: N.A4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.C5, dur: 0.62, vel: 0.76 },
+      { beat: 4, freq: N.F4, dur: 0.85, vel: 0.72 },
+      { beat: 7, freq: N.G4, dur: 0.4, vel: 0.66 },
+    ],
+  },
+  // Bar 12: Am7 -> warm chromatic sigh "...way!"
+  {
+    bass: [
+      { beat: 0, freq: N.A2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.Ab2, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.G2, dur: 0.48, vel: 0.085 },
+    ],
     chord: [N.A3, N.C4, N.E4, N.G4],
     melody: [
-      { beat: 1, freq: N.E5, dur: 0.55, vel: 0.68 },
-      { beat: 4, freq: N.G5, dur: 0.65, vel: 0.72 },
-      { beat: 6, freq: N.E5, dur: 0.45, vel: 0.6 },
+      { beat: 0, freq: N.A4, dur: 1.15, vel: 0.76 },
+      { beat: 4, freq: N.E5, dur: 0.55, vel: 0.64 },
+      { beat: 6, freq: N.D5, dur: 0.55, vel: 0.62 },
     ],
   },
+  // Bar 13: Gm9 — "Oh what fun it"
   {
-    bass: [N.D2, N.A2],
-    chord: [N.D3, N.F3, N.C4, N.E4],
+    bass: [
+      { beat: 0, freq: N.G2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.D3, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.F2, dur: 0.48, vel: 0.08 },
+    ],
+    chord: [N.G3, N.Bb3, N.D4, N.F4, N.A4],
     melody: [
-      { beat: 0, freq: N.F5, dur: 0.6, vel: 0.7 },
-      { beat: 3, freq: N.E5, dur: 0.45, vel: 0.64 },
-      { beat: 5, freq: N.D5, dur: 0.65, vel: 0.64 },
+      { beat: 0, freq: N.Bb4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.Bb4, dur: 0.58, vel: 0.68 },
+      { beat: 4, freq: N.Bb4, dur: 0.82, vel: 0.74 },
+      { beat: 7, freq: N.Bb4, dur: 0.4, vel: 0.64 },
     ],
   },
+  // Bar 14: C13 — "is to ride in a"
   {
-    bass: [N.Bb2, N.F3],
-    chord: [N.Bb3, N.D4, N.F4, N.A4],
+    bass: [
+      { beat: 0, freq: N.C2, dur: 1.0, vel: 0.11 },
+      { beat: 4, freq: N.G2, dur: 0.7, vel: 0.09 },
+      { beat: 6, freq: N.A2, dur: 0.48, vel: 0.085 },
+    ],
+    chord: [N.C3, N.E3, N.Bb3, N.D4, N.A4],
     melody: [
-      { beat: 1, freq: N.C5, dur: 0.5, vel: 0.68 },
-      { beat: 4, freq: N.A4, dur: 0.65, vel: 0.66 },
+      { beat: 0, freq: N.Bb4, dur: 0.58, vel: 0.72 },
+      { beat: 2, freq: N.A4, dur: 0.58, vel: 0.7 },
+      { beat: 4, freq: N.A4, dur: 0.75, vel: 0.68 },
+      { beat: 7, freq: N.A4, dur: 0.4, vel: 0.64 },
     ],
   },
+  // Bar 15: Dm9 -> Gm9 — "one-horse o-pen"
   {
-    bass: [N.C2, N.G2],
-    chord: [N.C3, N.E3, N.G3, N.Bb3, N.D4],
+    bass: [
+      { beat: 0, freq: N.D2, dur: 0.95, vel: 0.11 },
+      { beat: 4, freq: N.G2, dur: 0.7, vel: 0.095 },
+      { beat: 6, freq: N.C2, dur: 0.55, vel: 0.09 },
+    ],
+    chord: [N.D3, N.F3, N.A3, N.C4, N.E4],
     melody: [
-      { beat: 0, freq: N.G4, dur: 0.55, vel: 0.64 },
-      { beat: 3, freq: N.Bb4, dur: 0.5, vel: 0.66 },
-      { beat: 6, freq: N.A4, dur: 0.6, vel: 0.65 },
+      { beat: 0, freq: N.C5, dur: 0.58, vel: 0.76 },
+      { beat: 2, freq: N.C5, dur: 0.58, vel: 0.72 },
+      { beat: 4, freq: N.Bb4, dur: 0.58, vel: 0.72 },
+      { beat: 6, freq: N.G4, dur: 0.62, vel: 0.7 },
+    ],
+  },
+  // Bar 16: Fmaj9 cozy resolution — "sleigh!" + snowy descending Rhodes flourish
+  {
+    bass: [
+      { beat: 0, freq: N.F2, dur: 1.15, vel: 0.11 },
+      { beat: 4, freq: N.C3, dur: 0.68, vel: 0.09 },
+      { beat: 6, freq: N.G2, dur: 0.48, vel: 0.08 },
+    ],
+    chord: [N.F3, N.A3, N.C4, N.E4, N.G4],
+    melody: [
+      { beat: 0, freq: N.F4, dur: 1.25, vel: 0.76 },
+      { beat: 3, freq: N.E5, dur: 0.52, vel: 0.56 },
+      { beat: 5, freq: N.C5, dur: 0.52, vel: 0.54 },
+      { beat: 7, freq: N.A4, dur: 0.48, vel: 0.52 },
     ],
   },
 ];
@@ -236,6 +597,13 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+
+/** Perceptual logarithmic interpolation for filter cutoff frequencies. */
+function expLerp(a: number, b: number, t: number): number {
+  const safeA = Math.max(1, a);
+  const safeB = Math.max(1, b);
+  return safeA * Math.pow(safeB / safeA, clamp(t, 0, 1));
 }
 
 /** Trapezoidal smooth weight peaking at 1 inside [peakStart, peakEnd]. */
@@ -256,14 +624,24 @@ type WebkitWindow = Window & {
 };
 
 export class SpatialAudioEngine {
+  private static readonly INDOOR_DOOR_THRESHOLD = 0.24;
+  private static readonly OUTDOOR_DOOR_RESET = 0.18;
+  private static readonly DOOR_CHIME_COOLDOWN_SEC = 8.0;
+
   private ctx: AudioContext | null = null;
   private unlocked = false;
   private muted = false;
   private bgmMode: BgmMode = 'musicbox';
   private scrollProgress = 0;
 
+  // Cabin doorway crossing state (hysteresis + throttle to prevent spam)
+  private doorStateInitialized = false;
+  private wasOutdoors = true;
+  private lastDoorChimeTime = -999;
+
   // Core routing nodes
   private masterGain: GainNode | null = null;
+  private musicModeGain: GainNode | null = null;
   private musicBusGain: GainNode | null = null;
   private musicFilter: BiquadFilterNode | null = null;
   private musicDryGain: GainNode | null = null;
@@ -285,10 +663,12 @@ export class SpatialAudioEngine {
 
   // Procedural music & crackle scheduler state
   private schedulerTimer: number | null = null;
+  private modeFadeTimer: number | null = null;
   private nextNoteTime = 0;
   private musicboxStep = 0;
   private musicboxCycle = 0;
   private jazzStep = 0;
+  private jazzCycle = 0;
   private currentFireLevel = 0;
 
   public unlock(): void {
@@ -308,8 +688,9 @@ export class SpatialAudioEngine {
       }
 
       this.unlocked = true;
-      this.applyMuteState(false);
+      // Set initial spatial levels cleanly before smoothly fading masterGain in
       this.applySpatialMix(true);
+      this.applyMuteState(false);
       this.startScheduler();
     } catch {
       // Gracefully ignore restricted audio environments
@@ -326,6 +707,9 @@ export class SpatialAudioEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (!muted && this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
     this.applyMuteState(false);
   }
 
@@ -336,22 +720,73 @@ export class SpatialAudioEngine {
       return this.muted;
     }
     this.muted = !this.muted;
+    if (!this.muted && this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
     this.applyMuteState(false);
     return this.muted;
   }
 
   public setBgmMode(mode: BgmMode): void {
     if (this.bgmMode === mode) return;
+    const prevMode = this.bgmMode;
     this.bgmMode = mode;
-    if (this.ctx) {
-      this.nextNoteTime = this.ctx.currentTime + 0.08;
-      this.musicboxStep = 0;
-      this.jazzStep = 0;
+
+    if (this.modeFadeTimer !== null) {
+      window.clearTimeout(this.modeFadeTimer);
+      this.modeFadeTimer = null;
     }
+
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    this.musicboxStep = 0;
+    this.jazzStep = 0;
+
+    if (!this.musicModeGain) {
+      this.nextNoteTime = now + 0.1;
+      return;
+    }
+
+    if (mode === 'ambient') {
+      // Silky fade-out of lingering notes into pure cabin ambience
+      this.musicModeGain.gain.setTargetAtTime(0.0001, now, 0.16);
+      this.nextNoteTime = now + 0.12;
+      return;
+    }
+
+    if (prevMode === 'ambient') {
+      this.musicModeGain.gain.setTargetAtTime(1.0, now, 0.085);
+      this.nextNoteTime = now + 0.09;
+      return;
+    }
+
+    // Smooth brief dip & rise when crossfading between Music Box and Lo-Fi Jazz
+    this.musicModeGain.gain.setTargetAtTime(0.14, now, 0.042);
+    this.nextNoteTime = now + 0.16;
+    this.modeFadeTimer = window.setTimeout(() => {
+      this.modeFadeTimer = null;
+      if (this.ctx && this.musicModeGain && this.bgmMode !== 'ambient') {
+        this.musicModeGain.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.085);
+      }
+    }, 140);
   }
 
   public updateScrollProgress(progress: number): void {
-    this.scrollProgress = clamp(progress, 0, 1);
+    const next = clamp(progress, 0, 1);
+    this.scrollProgress = next;
+
+    if (!this.doorStateInitialized) {
+      this.doorStateInitialized = true;
+      this.wasOutdoors = next < SpatialAudioEngine.INDOOR_DOOR_THRESHOLD;
+    } else if (this.wasOutdoors && next >= SpatialAudioEngine.INDOOR_DOOR_THRESHOLD) {
+      this.wasOutdoors = false;
+      this.triggerIndoorArrivalChime();
+    } else if (!this.wasOutdoors && next <= SpatialAudioEngine.OUTDOOR_DOOR_RESET) {
+      this.wasOutdoors = true;
+    }
+
     this.applySpatialMix(false);
   }
 
@@ -369,8 +804,9 @@ export class SpatialAudioEngine {
     compressor.release.value = 0.2;
     compressor.connect(ctx.destination);
 
+    // Start near-silent so unlock() smoothly fades masterGain in with zero clicks
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.85;
+    this.masterGain.gain.value = 0.0001;
     this.masterGain.connect(compressor);
 
     // Pre-generate procedural noise buffers & algorithmic warm reverb IR
@@ -379,14 +815,17 @@ export class SpatialAudioEngine {
     this.reverbNode = ctx.createConvolver();
     this.reverbNode.buffer = this.createWarmReverbImpulse(ctx, 2.3, 2.6);
 
-    // Music bus -> Lowpass (window muffle vs indoor crisp) -> Dry + Dreamy Reverb
+    // Music mode crossfade gain -> Music spatial bus -> Lowpass -> Dry + Dreamy Reverb
+    this.musicModeGain = ctx.createGain();
+    this.musicModeGain.gain.value = this.bgmMode === 'ambient' ? 0.0001 : 1.0;
+
     this.musicBusGain = ctx.createGain();
     this.musicBusGain.gain.value = 0.58;
 
     this.musicFilter = ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
-    this.musicFilter.frequency.value = 480;
-    this.musicFilter.Q.value = 0.7;
+    this.musicFilter.frequency.value = 460;
+    this.musicFilter.Q.value = 0.65;
 
     this.musicDryGain = ctx.createGain();
     this.musicDryGain.gain.value = 0.82;
@@ -394,6 +833,7 @@ export class SpatialAudioEngine {
     this.musicReverbWetGain = ctx.createGain();
     this.musicReverbWetGain.gain.value = 0.22;
 
+    this.musicModeGain.connect(this.musicBusGain);
     this.musicBusGain.connect(this.musicFilter);
     this.musicFilter.connect(this.musicDryGain);
     this.musicDryGain.connect(this.masterGain);
@@ -426,7 +866,7 @@ export class SpatialAudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.value = 400;
+    filter.frequency.value = 380;
     filter.Q.value = 1.65;
 
     // Slow organic wind sway LFO
@@ -700,17 +1140,38 @@ export class SpatialAudioEngine {
   }
 
   // =========================================================================
-  // Spatial Crossfading & Mute Control
+  // Spatial Crossfading, Indoor Arrival Chime & Mute Control
   // =========================================================================
 
   private applyMuteState(immediate: boolean): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
-    const target = this.muted ? 0 : 0.85;
-    if (immediate) {
-      this.masterGain.gain.setValueAtTime(target, now);
-    } else {
-      this.masterGain.gain.setTargetAtTime(target, now, 0.045);
+    const target = this.muted ? 0.0001 : 0.85;
+    const tau = immediate ? 0.012 : 0.038;
+    this.masterGain.gain.setTargetAtTime(target, now, tau);
+  }
+
+  private triggerIndoorArrivalChime(): void {
+    const ctx = this.ctx;
+    if (!this.unlocked || this.muted || !ctx || ctx.state !== 'running' || !this.sfxGain) {
+      return;
+    }
+    const now = ctx.currentTime;
+    if (now - this.lastDoorChimeTime < SpatialAudioEngine.DOOR_CHIME_COOLDOWN_SEC) {
+      return;
+    }
+    this.lastDoorChimeTime = now;
+
+    // Gentle warm cabin-door welcome chime (soft Fmaj9 bell arpeggio + cozy hearth sigh)
+    this.sfxNoiseBurst(now, 0.36, 'lowpass', 240, 0.8, 0.038, 520);
+    const welcomeNotes: Array<[number, number, number]> = [
+      [N.C5, 0.02, 0.04],
+      [N.F5, 0.1, 0.046],
+      [N.A5, 0.185, 0.044],
+      [N.E6, 0.275, 0.024],
+    ];
+    for (const [freq, delay, vol] of welcomeNotes) {
+      this.sfxBell(now + delay, freq, 1.05, vol, true);
     }
   }
 
@@ -718,27 +1179,27 @@ export class SpatialAudioEngine {
     if (!this.ctx) return;
     const p = this.scrollProgress;
     const now = this.ctx.currentTime;
-    const tau = immediate ? 0.01 : 0.14;
+    const tau = immediate ? 0.015 : 0.15;
 
     // 5 smooth spatial zones matching the panoramic scroll:
-    // 0.00..0.28 Opening & Outdoors (wind + muffled cabin music ~480Hz)
-    // 0.28..0.56 Living Room (warm fireplace crackle + open crisp music 6500Hz+)
+    // 0.00..0.24 Opening & Outdoors (wind + muffled cabin music ~450Hz)
+    // 0.24..0.56 Living Room (warm wind-to-hearth bloom + open crisp music 8400Hz)
     // 0.56..0.72 Kitchen (softer fire + kettle/hearth hum + bright music)
     // 0.72..0.88 Gaming Room (subtle warm lo-fi synth hum + crisp music)
     // 0.88..1.00 Balcony (crisp starry outdoor breeze + dreamy reverb warmth)
 
-    const outdoorsW = zoneWeight(p, 0.0, 0.0, 0.24, 0.34);
-    const livingW = zoneWeight(p, 0.24, 0.32, 0.54, 0.64);
+    const outdoorsW = zoneWeight(p, 0.0, 0.0, 0.21, 0.33);
+    const livingW = zoneWeight(p, 0.22, 0.32, 0.54, 0.64);
     const kitchenW = zoneWeight(p, 0.52, 0.58, 0.71, 0.78);
     const gamingW = zoneWeight(p, 0.7, 0.75, 0.86, 0.92);
     const balconyW = zoneWeight(p, 0.85, 0.91, 1.0, 1.0);
 
-    // Winter wind: strong outdoors, nearly silent indoors, crisp breeze on balcony
-    const windLevel = 0.008 + outdoorsW * 0.165 + balconyW * 0.135;
-    const windFreq = lerp(380, 690, balconyW);
+    // Winter wind: strong outdoors, softly muffled behind frosted cabin panes indoors, crisp on balcony
+    const windLevel = 0.006 + outdoorsW * 0.16 + balconyW * 0.132;
+    const windFreq = expLerp(360, 690, balconyW);
 
-    // Fireplace: warm & present in Living Room, softly audible from Kitchen
-    const fireLevel = livingW * 0.26 + kitchenW * 0.065;
+    // Fireplace: blooms warmly right across the cabin doorway (~0.24) into full hearth crackle
+    const fireLevel = livingW * 0.265 + kitchenW * 0.065;
     this.currentFireLevel = fireLevel;
 
     // Kitchen kettle/hearth hum
@@ -747,11 +1208,11 @@ export class SpatialAudioEngine {
     // Gaming room warm lo-fi synth hum
     const gamingLevel = gamingW * 0.11;
 
-    // Music filter: muffled (~480Hz) outdoors as if through frosty cabin glass,
-    // opening wide (6500..9000Hz) indoors, dreamy warm (~6000Hz + lush reverb) on balcony
-    const indoorsOpen = smoothstep(0.24, 0.34, p);
-    const baseFilterFreq = lerp(475, 8200, indoorsOpen);
-    const musicFilterFreq = lerp(baseFilterFreq, 5800, balconyW);
+    // Music filter: perceptual logarithmic sweep from frosted outdoor window (~450Hz)
+    // into open candlelit cabin acoustics (~8400Hz), then dreamy starry balcony (~5600Hz)
+    const indoorsOpen = smoothstep(0.22, 0.34, p);
+    const baseFilterFreq = expLerp(450, 8400, indoorsOpen);
+    const musicFilterFreq = expLerp(baseFilterFreq, 5600, balconyW);
 
     // Music dry/wet balance: subtle cozy room indoors, dreamy starry reverb on balcony
     const musicBusLevel = lerp(0.54, 0.88, indoorsOpen) * lerp(1, 0.88, balconyW);
@@ -849,7 +1310,7 @@ export class SpatialAudioEngine {
     bp.Q.value = 3.2;
 
     const gain = ctx.createGain();
-    const peak = (0.03 + Math.random() * 0.06) * fireLevel * 2.2;
+    const peak = Math.max(0.0002, (0.03 + Math.random() * 0.06) * fireLevel * 2.2);
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.exponentialRampToValueAtTime(peak, time + 0.003);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.022 + Math.random() * 0.015);
@@ -862,24 +1323,48 @@ export class SpatialAudioEngine {
     src.start(time, offset, 0.05);
   }
 
+  private connectToMusicOut(node: AudioNode, pan = 0): void {
+    const ctx = this.ctx;
+    const dest = this.musicModeGain ?? this.musicBusGain;
+    if (!ctx || !dest) return;
+
+    if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = clamp(pan, -0.6, 0.6);
+      node.connect(panner);
+      panner.connect(dest);
+      return;
+    }
+
+    node.connect(dest);
+  }
+
   private scheduleMusicboxStep(time: number): void {
     const step = MUSICBOX_SEQUENCE[this.musicboxStep];
     const vel = step.vel ?? 0.8;
+    const dur = step.dur ?? 1.35;
 
     if (step.note !== null) {
-      // Subtle octave lift on alternate cycles for delicate storybook variation
-      const octaveBoost =
-        this.musicboxCycle % 2 === 1 && this.musicboxStep % 6 === 3 ? 2 : 1;
-      const freq = step.note * octaveBoost;
-      this.playCelestaNote(freq, time, 1.35, 0.085 * vel);
+      this.playCelestaNote(step.note, time, dur, 0.082 * vel, 0.1);
+    }
+
+    if (step.harmony !== undefined) {
+      // Soft harmonic 3rd/6th companion note slightly spread for hand-wound warmth
+      this.playCelestaNote(step.harmony, time + 0.01, dur * 0.92, 0.042 * vel, -0.14);
+    }
+
+    if (step.arp !== undefined) {
+      // Quiet harp-like inner waltz arpeggio filling sustained melody notes
+      this.playCelestaNote(step.arp, time, 0.95, 0.034 * vel, -0.18, true);
     }
 
     if (step.bass !== undefined) {
-      this.playWarmMusicboxBass(step.bass, time, 1.6, 0.065);
+      this.playWarmMusicboxBass(step.bass, time, 1.75, 0.068);
     }
 
     if (step.sparkle !== undefined && this.musicboxCycle % 2 === 1) {
-      this.playCelestaNote(step.sparkle, time + 0.035, 1.1, 0.036);
+      // Whisper-soft fairy celesta shimmer on alternate passes (pure warm sine, never shrill)
+      this.playCelestaNote(step.sparkle, time + 0.04, 1.25, 0.024, 0.24, true);
     }
 
     this.musicboxStep = (this.musicboxStep + 1) % MUSICBOX_SEQUENCE.length;
@@ -892,56 +1377,67 @@ export class SpatialAudioEngine {
     freq: number,
     time: number,
     duration: number,
-    volume: number
+    volume: number,
+    pan = 0,
+    softOnly = false
   ): void {
     const ctx = this.ctx;
-    if (!ctx || !this.musicBusGain) return;
+    if (!ctx || (!this.musicModeGain && !this.musicBusGain)) return;
+
+    const voiceOut = ctx.createGain();
+    voiceOut.gain.value = 1;
+    this.connectToMusicOut(voiceOut, pan);
 
     // Fundamental pure celesta sine
     const osc1 = ctx.createOscillator();
     osc1.type = 'sine';
     osc1.frequency.setValueAtTime(freq, time);
 
-    // 2nd harmonic warmth
+    const env1 = ctx.createGain();
+    env1.gain.setValueAtTime(0.0001, time);
+    env1.gain.linearRampToValueAtTime(Math.max(0.0002, volume), time + 0.008);
+    env1.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+    osc1.connect(env1);
+    env1.connect(voiceOut);
+    osc1.start(time);
+    osc1.stop(time + duration + 0.05);
+
+    // Warm 2nd harmonic glow (gently rolled back on higher register to stay velvety)
+    const harmonicScale = freq > 760 ? 0.11 : 0.18;
     const osc2 = ctx.createOscillator();
     osc2.type = 'sine';
     osc2.frequency.setValueAtTime(freq * 2, time);
 
-    // Delicate music-box metallic tine ping (high overtone decaying fast)
-    const tine = ctx.createOscillator();
-    tine.type = 'triangle';
-    tine.frequency.setValueAtTime(freq * 4, time);
-
-    const env1 = ctx.createGain();
-    env1.gain.setValueAtTime(0.0001, time);
-    env1.gain.linearRampToValueAtTime(volume, time + 0.006);
-    env1.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
     const env2 = ctx.createGain();
     env2.gain.setValueAtTime(0.0001, time);
-    env2.gain.linearRampToValueAtTime(volume * 0.24, time + 0.005);
-    env2.gain.exponentialRampToValueAtTime(0.0001, time + duration * 0.55);
+    env2.gain.linearRampToValueAtTime(
+      Math.max(0.0002, volume * harmonicScale),
+      time + 0.006
+    );
+    env2.gain.exponentialRampToValueAtTime(0.0001, time + duration * 0.48);
 
-    const tineEnv = ctx.createGain();
-    tineEnv.gain.setValueAtTime(0.0001, time);
-    tineEnv.gain.linearRampToValueAtTime(volume * 0.11, time + 0.002);
-    tineEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
-
-    osc1.connect(env1);
     osc2.connect(env2);
-    tine.connect(tineEnv);
-
-    env1.connect(this.musicBusGain);
-    env2.connect(this.musicBusGain);
-    tineEnv.connect(this.musicBusGain);
-
-    osc1.start(time);
+    env2.connect(voiceOut);
     osc2.start(time);
-    tine.start(time);
+    osc2.stop(time + duration * 0.52 + 0.05);
 
-    osc1.stop(time + duration + 0.05);
-    osc2.stop(time + duration * 0.6 + 0.05);
-    tine.stop(time + 0.08);
+    // Subtle music-box tine ping only on warm mid-register lead notes (never shrill)
+    if (!softOnly && freq < 760) {
+      const tine = ctx.createOscillator();
+      tine.type = 'sine';
+      tine.frequency.setValueAtTime(freq * 3, time);
+
+      const tineEnv = ctx.createGain();
+      tineEnv.gain.setValueAtTime(0.0001, time);
+      tineEnv.gain.linearRampToValueAtTime(Math.max(0.0002, volume * 0.055), time + 0.003);
+      tineEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.044);
+
+      tine.connect(tineEnv);
+      tineEnv.connect(voiceOut);
+      tine.start(time);
+      tine.stop(time + 0.065);
+    }
   }
 
   private playWarmMusicboxBass(
@@ -951,7 +1447,7 @@ export class SpatialAudioEngine {
     volume: number
   ): void {
     const ctx = this.ctx;
-    if (!ctx || !this.musicBusGain) return;
+    if (!ctx || (!this.musicModeGain && !this.musicBusGain)) return;
 
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
@@ -959,16 +1455,16 @@ export class SpatialAudioEngine {
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(freq * 2.6, time);
+    lp.frequency.setValueAtTime(freq * 2.4, time);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(volume, time + 0.02);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, volume), time + 0.022);
     env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
 
     osc.connect(lp);
     lp.connect(env);
-    env.connect(this.musicBusGain);
+    this.connectToMusicOut(env, 0);
 
     osc.start(time);
     osc.stop(time + duration + 0.05);
@@ -979,45 +1475,59 @@ export class SpatialAudioEngine {
     const beatInBar = this.jazzStep % 8;
     const bar = JAZZ_BARS[barIdx];
 
-    // Warm Rhodes chord comping on beat 0 and softly on beat 5 (syncopated)
-    if (beatInBar === 0) {
-      bar.chord.forEach((f, idx) => {
-        // Gentle harp-like rolled chord voicing
-        this.playRhodesNote(f, time + idx * 0.018, 1.55, 0.042);
-      });
-      this.playUprightBass(bar.bass[0], time, 0.95, 0.11);
-    } else if (beatInBar === 4) {
-      this.playUprightBass(bar.bass[1], time, 0.85, 0.095);
-    } else if (beatInBar === 5) {
-      bar.chord.slice(1).forEach((f, idx) => {
-        this.playRhodesNote(f, time + idx * 0.012, 0.65, 0.026);
-      });
-    }
-
-    // Soft melodic right-hand jazz phrases
-    for (const m of bar.melody) {
-      if (m.beat === beatInBar) {
-        this.playRhodesNote(m.freq, time, m.dur, 0.068 * m.vel);
+    // Walking upright bass
+    for (const b of bar.bass) {
+      if (b.beat === beatInBar) {
+        this.playUprightBass(b.freq, time, b.dur, b.vel);
       }
     }
 
-    // Whisper-soft brushed snare/hi-hat swing pulse
+    // Velvety rolled Rhodes 7th/9th chord voicings on beat 0 and syncopated beat 5
+    if (beatInBar === 0) {
+      bar.chord.forEach((f, idx) => {
+        const spreadPan = -0.18 + idx * 0.085;
+        this.playRhodesNote(f, time + idx * 0.02, 1.65, 0.036, false, spreadPan);
+      });
+    } else if (beatInBar === 5) {
+      bar.chord.slice(1).forEach((f, idx) => {
+        const spreadPan = -0.12 + idx * 0.08;
+        this.playRhodesNote(f, time + idx * 0.014, 0.72, 0.022, false, spreadPan);
+      });
+    }
+
+    // Warm swung right-hand winter lounge Rhodes melody
+    for (const m of bar.melody) {
+      if (m.beat === beatInBar) {
+        this.playRhodesNote(m.freq, time, m.dur, 0.068 * m.vel, true, 0.14);
+        // On alternate cycles, add a whisper-soft upper color tone on long phrase landings
+        if (this.jazzCycle % 2 === 1 && m.dur >= 1.0 && m.freq < N.C5) {
+          this.playRhodesNote(m.freq * 2, time + 0.045, m.dur * 0.75, 0.018 * m.vel, false, 0.22);
+        }
+      }
+    }
+
+    // Silky brushed wire-drum swing pulse
     if (beatInBar % 2 === 0 || beatInBar === 3 || beatInBar === 7) {
-      const accent = beatInBar === 2 || beatInBar === 6 ? 0.022 : 0.011;
+      const accent = beatInBar === 2 || beatInBar === 6 ? 0.018 : 0.009;
       this.playSoftBrush(time, accent);
     }
 
     this.jazzStep = (this.jazzStep + 1) % (JAZZ_BARS.length * 8);
+    if (this.jazzStep === 0) {
+      this.jazzCycle += 1;
+    }
   }
 
   private playRhodesNote(
     freq: number,
     time: number,
     duration: number,
-    volume: number
+    volume: number,
+    isMelody = false,
+    pan = 0
   ): void {
     const ctx = this.ctx;
-    if (!ctx || !this.musicBusGain) return;
+    if (!ctx || (!this.musicModeGain && !this.musicBusGain)) return;
 
     const oscMain = ctx.createOscillator();
     oscMain.type = 'sine';
@@ -1029,28 +1539,49 @@ export class SpatialAudioEngine {
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(Math.min(freq * 3.8, 2800), time);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.4, 320), time + duration);
+    const startCutoff = isMelody ? Math.min(freq * 3.4, 2350) : Math.min(freq * 2.5, 1550);
+    const endCutoff = Math.max(freq * 1.25, 280);
+    lp.frequency.setValueAtTime(startCutoff, time);
+    lp.frequency.exponentialRampToValueAtTime(endCutoff, time + duration);
 
     const env = ctx.createGain();
+    const safeVol = Math.max(0.0002, volume);
+    const attack = isMelody ? 0.012 : 0.022;
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(volume, time + 0.014);
-    env.gain.exponentialRampToValueAtTime(volume * 0.48, time + duration * 0.45);
+    env.gain.linearRampToValueAtTime(safeVol, time + attack);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, safeVol * 0.46), time + duration * 0.48);
     env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
 
     const mixWarm = ctx.createGain();
-    mixWarm.gain.value = 0.35;
+    mixWarm.gain.value = isMelody ? 0.28 : 0.22;
 
     oscMain.connect(lp);
     oscWarm.connect(mixWarm);
     mixWarm.connect(lp);
     lp.connect(env);
-    env.connect(this.musicBusGain);
+    this.connectToMusicOut(env, pan);
 
     oscMain.start(time);
     oscWarm.start(time);
     oscMain.stop(time + duration + 0.06);
     oscWarm.stop(time + duration + 0.06);
+
+    // Vintage Fender Rhodes mellow bell tine on melody attack
+    if (isMelody && freq < 720) {
+      const tine = ctx.createOscillator();
+      tine.type = 'sine';
+      tine.frequency.setValueAtTime(freq * 3, time);
+
+      const tineEnv = ctx.createGain();
+      tineEnv.gain.setValueAtTime(0.0001, time);
+      tineEnv.gain.linearRampToValueAtTime(Math.max(0.0002, safeVol * 0.06), time + 0.004);
+      tineEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.048);
+
+      tine.connect(tineEnv);
+      this.connectToMusicOut(tineEnv, pan);
+      tine.start(time);
+      tine.stop(time + 0.07);
+    }
   }
 
   private playUprightBass(
@@ -1060,26 +1591,26 @@ export class SpatialAudioEngine {
     volume: number
   ): void {
     const ctx = this.ctx;
-    if (!ctx || !this.musicBusGain) return;
+    if (!ctx || (!this.musicModeGain && !this.musicBusGain)) return;
 
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq * 1.01, time);
-    osc.frequency.exponentialRampToValueAtTime(freq, time + 0.04);
+    osc.frequency.setValueAtTime(freq * 1.008, time);
+    osc.frequency.exponentialRampToValueAtTime(freq, time + 0.038);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(420, time);
-    lp.frequency.exponentialRampToValueAtTime(160, time + duration);
+    lp.frequency.setValueAtTime(380, time);
+    lp.frequency.exponentialRampToValueAtTime(150, time + duration);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(volume, time + 0.012);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, volume), time + 0.014);
     env.gain.exponentialRampToValueAtTime(0.0001, time + duration);
 
     osc.connect(lp);
     lp.connect(env);
-    env.connect(this.musicBusGain);
+    this.connectToMusicOut(env, -0.05);
 
     osc.start(time);
     osc.stop(time + duration + 0.05);
@@ -1087,25 +1618,26 @@ export class SpatialAudioEngine {
 
   private playSoftBrush(time: number, volume: number): void {
     const ctx = this.ctx;
-    if (!ctx || !this.whiteNoiseBuffer || !this.musicBusGain) return;
+    if (!ctx || !this.whiteNoiseBuffer || (!this.musicModeGain && !this.musicBusGain)) return;
 
     const src = ctx.createBufferSource();
     src.buffer = this.whiteNoiseBuffer;
 
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(5200, time);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(4200, time);
+    bp.Q.value = 1.25;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(volume, time + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, volume), time + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.08);
 
-    src.connect(hp);
-    hp.connect(env);
-    env.connect(this.musicBusGain);
+    src.connect(bp);
+    bp.connect(env);
+    this.connectToMusicOut(env, 0.16);
 
-    src.start(time, Math.random() * 1.5, 0.09);
+    src.start(time, Math.random() * 1.5, 0.095);
   }
 
   // =========================================================================
@@ -1213,7 +1745,7 @@ export class SpatialAudioEngine {
         break;
 
       case 'dragon_cheer': {
-        // Team Spirit emerald victory fanfare in warm D/F# emerald sparkle
+        // Festive emerald celebration chime in warm D/F# sparkle
         const notes = [N.D4, N.Fs4, N.A4, N.D5, N.A5];
         notes.forEach((f, idx) => {
           this.sfxBell(now + idx * 0.065, f, 0.72, 0.1, true);

@@ -23,23 +23,12 @@ interface Snowflake {
   tint: string;
 }
 
-interface StarSpec {
-  rx: number;
-  ry: number;
-  size: number;
-  isCross: boolean;
-  phase: number;
-  speed: number;
-  tint: string;
-  baseAlpha: number;
-}
-
 // Exact logical vertical ratios matching /assets/v3/panorama.png (2122 x 270) left edge:
-// - Sky void (#07090d):      y = 0 .. 208/270
-// - Snow surface (#eef5fc):  y = 208/270 .. 216/270 (seamless match with ~209/270 crest)
+// - Transparent sky void:      y = 0 .. 208/270 (live L1/L2 parallax layers shine through)
+// - Snow surface (#eef5fc):    y = 208/270 .. 216/270 (locked seamlessly to 208/270 crest)
 // - Snow ice shadow (#b8cde4): y = 216/270 .. 221/270
-// - Cobblestone cutaway:     y = 221/270 .. 236/270
-// - Cutaway void (#07090d):  y = 237/270 .. 270/270
+// - Cobblestone cutaway:       y = 221/270 .. 236/270
+// - Cutaway void (#07090d):    y = 237/270 .. 270/270
 const PANORAMA_LOGICAL_H = 270;
 const SNOW_TOP_ROW = 208;
 const SNOW_BASE_ROW = 221;
@@ -68,39 +57,10 @@ function hash2D(a: number, b: number): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function buildRightHalfStars(): StarSpec[] {
-  const stars: StarSpec[] = [];
-  const count = 46;
-  for (let i = 0; i < count; i++) {
-    const h1 = hash2D(i + 11, 3);
-    const h2 = hash2D(i + 29, 7);
-    const h3 = hash2D(i + 53, 13);
-    const h4 = hash2D(i + 71, 19);
-    // Concentrate gracefully across the right half toward the approaching cabin sky
-    const rx = 0.42 + Math.pow(h1, 0.85) * 0.56;
-    const ry = 0.05 + h2 * 0.62;
-    const isCross = i % 11 === 0;
-    const size = isCross ? 3 : h3 > 0.72 ? 3 : 2;
-    stars.push({
-      rx,
-      ry,
-      size,
-      isCross,
-      phase: h3 * Math.PI * 2,
-      speed: 1.4 + h4 * 2.4,
-      tint: h4 > 0.42 ? '#f4f7fb' : '#bfd4ec',
-      baseAlpha: 0.35 + h2 * 0.55,
-    });
-  }
-  return stars;
-}
-
-const RIGHT_HALF_STARS = buildRightHalfStars();
-
 function computeSnowCap(col: number, cols: number, rightEdgeSnowH: number): number {
   const t = cols > 1 ? col / (cols - 1) : 1;
-  // Smoothly flatten all wave undulation to exact rightEdgeSnowH approaching x = width
-  const seamLock = smoothstep(0.68, 0.92, t);
+  // Smoothly flatten all wave undulation to exact rightEdgeSnowH by t = 0.90
+  const seamLock = smoothstep(0.66, 0.9, t);
   const wave1 = Math.sin(t * Math.PI * 2.15 - 0.55) * 0.22;
   const wave2 = Math.sin(t * Math.PI * 4.6 + 0.9) * 0.09;
   const leftGentleRise = (1 - t) * (1 - t) * 0.12;
@@ -182,7 +142,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let pxUnit = height / PANORAMA_LOGICAL_H;
-    let snowTopRightY = Math.round(SNOW_TOP_ROW * pxUnit);
+    let snowTopRightY = Math.floor(SNOW_TOP_ROW * pxUnit);
     let baselineY = Math.round(SNOW_BASE_ROW * pxUnit);
     let earthBottomY = Math.round(EARTH_BOTTOM_ROW * pxUnit);
     let rightEdgeSnowH = Math.max(6, baselineY - snowTopRightY);
@@ -194,7 +154,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
 
     const recomputeMetrics = () => {
       pxUnit = height / PANORAMA_LOGICAL_H;
-      snowTopRightY = Math.round(SNOW_TOP_ROW * pxUnit);
+      snowTopRightY = Math.floor(SNOW_TOP_ROW * pxUnit);
       baselineY = Math.round(SNOW_BASE_ROW * pxUnit);
       earthBottomY = Math.round(EARTH_BOTTOM_ROW * pxUnit);
       rightEdgeSnowH = Math.max(6, baselineY - snowTopRightY);
@@ -304,30 +264,6 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
       }
     };
 
-    const drawRightStars = (alpha: number) => {
-      if (alpha <= 0.01) return;
-      for (let i = 0; i < RIGHT_HALF_STARS.length; i++) {
-        const star = RIGHT_HALF_STARS[i];
-        const sx = Math.round(star.rx * width);
-        const sy = Math.round(star.ry * height);
-        // Step-quantized subtle twinkle for crisp 16-bit feel
-        const rawWave = 0.5 + 0.5 * Math.sin(clock * star.speed + star.phase);
-        const steppedTwinkle = 0.45 + (Math.round(rawWave * 3) / 3) * 0.55;
-        // Fade gently from mid-screen toward the right
-        const edgeFade = smoothstep(0.42, 0.72, star.rx);
-        ctx.globalAlpha = alpha * star.baseAlpha * steppedTwinkle * (0.35 + 0.65 * edgeFade);
-        ctx.fillStyle = star.tint;
-
-        if (star.isCross) {
-          ctx.fillRect(sx, sy - 2, 2, 6);
-          ctx.fillRect(sx - 2, sy, 6, 2);
-        } else {
-          ctx.fillRect(sx, sy, star.size, star.size);
-        }
-      }
-      ctx.globalAlpha = 1;
-    };
-
     /**
      * Exact warm-charcoal organic rounded pixel cobblestone foundation
      * matching /assets/v3/panorama.png Act 1 left edge (y = 221..236/270)
@@ -396,16 +332,13 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
         }
       }
 
-      // Pure #07090d black cutaway void below y = 237/270
-      ctx.fillStyle = '#07090d';
-      ctx.fillRect(0, earthBottomY, width, height - earthBottomY);
-
       ctx.restore();
     };
 
     const drawSnowdrift = () => {
       const u = Math.max(2, Math.round(pxUnit));
       const snapStep = Math.max(2, u);
+      const exactSeamTopY = Math.floor(SNOW_TOP_ROW * pxUnit);
 
       for (let i = 0; i < cols; i++) {
         const h = heights[i];
@@ -414,18 +347,25 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
         const x = i * CELL_SIZE;
         const t = cols > 1 ? i / (cols - 1) : 1;
 
-        // Guarantee ZERO vertical seam on the right edge once settled
-        const isSeamZone = t >= 0.92 && readyRef.current;
+        // Guarantee ZERO vertical seam on the right edge (t >= 0.90) matching panorama.png y = 208/270
+        const isSeamZone = t >= 0.9 && readyRef.current;
+        const rawTopY = baselineY - Math.max(2, Math.round(h / snapStep) * snapStep);
+        const seamBlend = readyRef.current ? smoothstep(0.84, 0.9, t) : 0;
         const topY = isSeamZone
-          ? snowTopRightY
-          : baselineY - Math.max(2, Math.round(h / snapStep) * snapStep);
+          ? exactSeamTopY
+          : Math.round(rawTopY * (1 - seamBlend) + exactSeamTopY * seamBlend);
         const totalH = Math.max(2, baselineY - topY);
 
         // Scalloped icy-blue underside matching Act 1's bumpy snow lip (#b6cedf / #dee8ef)
         const distFromRight = width - x;
         const scallopPhase = Math.floor(distFromRight / Math.max(u * 2, 6));
-        const scallopDip = (scallopPhase % 3 === 0 ? 1 : scallopPhase % 3 === 1 ? 0 : -1) * u;
-        const icyStartOffset = Math.max(u * 2, Math.round(totalH * 0.62) + scallopDip);
+        const scallopDip = isSeamZone
+          ? 0
+          : (scallopPhase % 3 === 0 ? 1 : scallopPhase % 3 === 1 ? 0 : -1) * u;
+        const icyStartOffset = Math.max(
+          u * 2,
+          Math.round(totalH * (isSeamZone ? 0.68 : 0.62)) + scallopDip
+        );
 
         // Crisp pure-white snow body matching Act 1 (#ffffff / #fefefe)
         ctx.fillStyle = '#ffffff';
@@ -443,7 +383,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
           ctx.fillRect(x, deepTop, CELL_SIZE, Math.max(u, baselineY - deepTop));
 
           // Scalloped 1-unit cool lip overhanging top of cobblestones (just like Act 1)
-          if (scallopPhase % 3 === 0) {
+          if (!isSeamZone && scallopPhase % 3 === 0) {
             ctx.fillStyle = '#a4bdd6';
             ctx.fillRect(x, baselineY, CELL_SIZE, Math.max(2, u));
           }
@@ -532,18 +472,18 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
       ptr.vx *= Math.pow(0.08, dt);
       ptr.vy *= Math.pow(0.08, dt);
 
-      // 1. Pure #07090d midnight black void
-      ctx.fillStyle = '#07090d';
-      ctx.fillRect(0, 0, width, height);
+      // 1. Clear full canvas so live L1/L2 parallax night sky shines seamlessly through above ground
+      ctx.clearRect(0, 0, width, height);
 
-      // 2. Crisp twinkling pixel stars fading softly in on the right half once settled
-      drawRightStars(revealAlpha);
-
-      // 3. Organic warm-charcoal pixel cobblestone cutaway earth (y = 221/270 .. 236/270) + #07090d void below
+      // 2. Organic warm-charcoal pixel cobblestone cutaway earth (y = 221/270 .. 236/270)
       const earthAlpha = readyRef.current
         ? 1
         : clamp(Math.pow(elapsedMs / INTRO_DURATION_MS, 0.75) * 1.15, 0, 1);
       drawCobblestoneCutaway(earthAlpha);
+
+      // 3. Strictly opaque #07090d cutaway mask BELOW earthBottomY so stars/moon never show underneath
+      ctx.fillStyle = '#07090d';
+      ctx.fillRect(0, earthBottomY, width, height - earthBottomY);
 
       // 4. Update & draw crisp sharp 16-bit square pixel snowflakes (3px..5px)
       const breezeRadius = 138;
@@ -642,7 +582,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
         position: 'absolute',
         inset: 0,
         overflow: 'hidden',
-        backgroundColor: '#07090d',
+        backgroundColor: 'transparent',
       }}
     >
       <style>{`
@@ -661,7 +601,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
         }
       `}</style>
 
-      {/* Crisp 16-bit snowfall, pixel stars, snowdrift heightmap & cobblestone cutaway */}
+      {/* Crisp 16-bit snowfall, snowdrift heightmap & cobblestone cutaway */}
       <canvas
         ref={canvasRef}
         className="pixel-art"
@@ -679,7 +619,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
         data-no-pan="true"
         style={{
           position: 'absolute',
-          right: '42px',
+          right: 'clamp(18px, 3vw, 42px)',
           bottom: '27vh',
           width: 'max-content',
           zIndex: 10,

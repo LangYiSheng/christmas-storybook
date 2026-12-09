@@ -182,6 +182,93 @@ const MARSHMALLOW_RIM_POSITIONS: ReadonlyArray<{ left: string; bottom: string }>
   { left: '50%', bottom: '80%' },
 ];
 
+const FIREPLACE_SPARKLES: ReadonlyArray<{
+  left: number;
+  bottom: number;
+  dx: number;
+  dy: number;
+  size: number;
+  color: '#d62839' | '#f23f50' | '#f4f7fb';
+  duration: number;
+  delay: number;
+  stokedOnly?: boolean;
+}> = [
+  { left: 26, bottom: 26, dx: -3, dy: -11, size: 3, color: '#f23f50', duration: 1.4, delay: -0.2 },
+  { left: 42, bottom: 22, dx: 2, dy: -14, size: 2, color: '#f4f7fb', duration: 1.2, delay: -0.7 },
+  { left: 54, bottom: 28, dx: -2, dy: -12, size: 3, color: '#d62839', duration: 1.6, delay: -1.1 },
+  { left: 36, bottom: 36, dx: 3, dy: -13, size: 2, color: '#f23f50', duration: 1.35, delay: -0.45 },
+  { left: 60, bottom: 24, dx: -1, dy: -10, size: 2, color: '#f4f7fb', duration: 1.5, delay: -0.9 },
+  { left: 48, bottom: 38, dx: 2, dy: -11, size: 3, color: '#f23f50', duration: 1.25, delay: -0.1 },
+  { left: 32, bottom: 20, dx: -4, dy: -15, size: 3, color: '#f4f7fb', duration: 0.95, delay: -0.3, stokedOnly: true },
+  { left: 46, bottom: 24, dx: 4, dy: -17, size: 3, color: '#f23f50', duration: 0.85, delay: -0.6, stokedOnly: true },
+  { left: 58, bottom: 30, dx: -3, dy: -16, size: 2, color: '#f4f7fb', duration: 0.9, delay: -0.15, stokedOnly: true },
+  { left: 40, bottom: 32, dx: 1, dy: -18, size: 3, color: '#d62839', duration: 1.0, delay: -0.5, stokedOnly: true },
+];
+
+const CHIMNEY_SMOKE_PUFFS: ReadonlyArray<{
+  left: number;
+  dxMid: number;
+  dxEnd: number;
+  size: number;
+  color: '#909cb0' | '#f4f7fb';
+  duration: number;
+  delay: number;
+}> = [
+  { left: 44, dxMid: 3, dxEnd: 8, size: 5, color: '#909cb0', duration: 3.8, delay: -0.4 },
+  { left: 53, dxMid: -2, dxEnd: 5, size: 4, color: '#f4f7fb', duration: 4.2, delay: -1.5 },
+  { left: 60, dxMid: 4, dxEnd: 11, size: 6, color: '#909cb0', duration: 4.6, delay: -2.4 },
+  { left: 48, dxMid: 2, dxEnd: 7, size: 4, color: '#f4f7fb', duration: 3.6, delay: -3.1 },
+  { left: 56, dxMid: 5, dxEnd: 10, size: 5, color: '#909cb0', duration: 4.4, delay: -0.9 },
+];
+
+const COCOA_STEAM_WISPS: ReadonlyArray<{
+  left: number;
+  duration: number;
+  delay: number;
+  mirror: boolean;
+}> = [
+  { left: 26, duration: 2.3, delay: -0.2, mirror: false },
+  { left: 42, duration: 2.7, delay: -1.1, mirror: true },
+  { left: 56, duration: 2.5, delay: -1.9, mirror: false },
+];
+
+const PC_OVERCLOCK_SPARKS: ReadonlyArray<{
+  dx: number;
+  dy: number;
+  color: '#f23f50' | '#1ee683' | '#f4f7fb';
+  size: number;
+  delay: number;
+}> = [
+  { dx: -14, dy: -18, color: '#1ee683', size: 3, delay: 0 },
+  { dx: -4, dy: -24, color: '#f4f7fb', size: 3, delay: 0.05 },
+  { dx: 8, dy: -22, color: '#f23f50', size: 3, delay: 0.08 },
+  { dx: 16, dy: -14, color: '#1ee683', size: 2, delay: 0.12 },
+  { dx: -12, dy: -8, color: '#f4f7fb', size: 2, delay: 0.1 },
+  { dx: 12, dy: -6, color: '#f23f50', size: 3, delay: 0.04 },
+];
+
+// Exact logical 2122x270 coordinates of painted Act 4 ceiling fairy-light bulbs
+const GAMING_FAIRY_BULBS: ReadonlyArray<{
+  x: number;
+  y: number;
+  color: '#f23f50' | '#f4f7fb' | '#1ee683';
+  duration: number;
+  delay: number;
+}> = [
+  { x: 1234, y: 96, color: '#f4f7fb', duration: 2.2, delay: -0.3 },
+  { x: 1256, y: 90, color: '#f23f50', duration: 2.6, delay: -1.1 },
+  { x: 1277, y: 97, color: '#1ee683', duration: 2.0, delay: -0.6 },
+  { x: 1311, y: 92, color: '#1ee683', duration: 2.8, delay: -1.7 },
+  { x: 1345, y: 96, color: '#f23f50', duration: 2.3, delay: -0.9 },
+  { x: 1393, y: 90, color: '#f23f50', duration: 2.5, delay: -1.4 },
+  { x: 1416, y: 97, color: '#1ee683', duration: 2.1, delay: -0.2 },
+  { x: 1439, y: 96, color: '#f4f7fb', duration: 2.7, delay: -1.9 },
+  { x: 1464, y: 93, color: '#f23f50', duration: 2.4, delay: -0.8 },
+  { x: 1564, y: 94, color: '#1ee683', duration: 2.2, delay: -1.3 },
+  { x: 1581, y: 91, color: '#f4f7fb', duration: 2.6, delay: -0.5 },
+  { x: 1605, y: 86, color: '#f23f50', duration: 2.1, delay: -1.6 },
+];
+
 const OVERLAY_KEYFRAMES = `
 @keyframes uwoSnowDrop {
   0% {
@@ -205,6 +292,129 @@ const OVERLAY_KEYFRAMES = `
   100% {
     opacity: 0;
     transform: translate(var(--uwo-dx), var(--uwo-dy));
+  }
+}
+
+@keyframes uwoChimneySmoke {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px);
+  }
+  18% {
+    opacity: 0.35;
+  }
+  58% {
+    opacity: 0.24;
+    transform: translate(var(--uwo-dx-mid), -14px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--uwo-dx), -28px);
+  }
+}
+
+@keyframes uwoFlameSparkle {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  65% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--uwo-dx), var(--uwo-dy));
+  }
+}
+
+@keyframes uwoHearthFlicker {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  33% {
+    opacity: 0.82;
+  }
+  66% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes uwoCocoaSteam {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 2px);
+  }
+  25% {
+    opacity: 0.64;
+    transform: translate(-1px, -3px);
+  }
+  60% {
+    opacity: 0.44;
+    transform: translate(1px, -8px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-1px, -13px);
+  }
+}
+
+@keyframes uwoPcIdleLed {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes uwoPcRgbPulse {
+  0% {
+    opacity: 0.95;
+    background-color: #f23f50;
+    box-shadow: 0 0 6px #f23f50;
+  }
+  25% {
+    opacity: 1;
+    background-color: #1ee683;
+    box-shadow: 0 0 8px #1ee683;
+  }
+  50% {
+    opacity: 0.95;
+    background-color: #f4f7fb;
+    box-shadow: 0 0 8px #f4f7fb;
+  }
+  75% {
+    opacity: 1;
+    background-color: #d62839;
+    box-shadow: 0 0 7px #d62839;
+  }
+  100% {
+    opacity: 0;
+    background-color: #1ee683;
+    box-shadow: 0 0 4px #1ee683;
+  }
+}
+
+@keyframes uwoFairyTwinkle {
+  0%, 100% {
+    opacity: 0.18;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+  50% {
+    opacity: 0.94;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+}
+
+@keyframes uwoDeskLampBreathe {
+  0%, 100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.88;
   }
 }
 
@@ -432,6 +642,11 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
   const [peakFlutter, setPeakFlutter] = useState(false);
   const [peakBubble, setPeakBubble] = useState(false);
 
+  // Act 4: Interactive PC Tower RGB liquid-cooling pulse
+  const [pcPulsing, setPcPulsing] = useState(false);
+  const [pcPulseKey, setPcPulseKey] = useState(0);
+  const [pcBubble, setPcBubble] = useState(false);
+
   // Act 5: Snow Globe & Balcony Firework Crate salvo
   const [globeShaking, setGlobeShaking] = useState(false);
   const [globeSwirlKey, setGlobeSwirlKey] = useState(0);
@@ -643,6 +858,15 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
     scheduleNamedTimer('peakBubble', () => setPeakBubble(false), 3000);
   };
 
+  const handlePcTowerClick = () => {
+    playSfx('ui_click');
+    setPcPulseKey((k) => k + 1);
+    setPcPulsing(true);
+    setPcBubble(true);
+    scheduleNamedTimer('pcPulse', () => setPcPulsing(false), 1350);
+    scheduleNamedTimer('pcBubble', () => setPcBubble(false), 3000);
+  };
+
   const handleSnowGlobeClick = () => {
     playSfx('globe_chime');
     setGlobeShaking(false);
@@ -798,6 +1022,58 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           opacity: fireStoked ? 0.9 : 0.35,
         }}
       />
+
+      {/* 6a-2. Brick Fireplace Live Hearth Flicker */}
+      <div
+        aria-hidden="true"
+        style={{
+          ...box(534, 158, 42, 34),
+          position: 'absolute',
+          pointerEvents: 'none',
+          zIndex: 15,
+          overflow: 'visible',
+        }}
+      >
+        {/* Subtle stepped hearth core shimmer */}
+        <span
+          style={{
+            position: 'absolute',
+            left: '26%',
+            bottom: '16%',
+            width: '40%',
+            height: '44%',
+            background: fireStoked
+              ? 'radial-gradient(circle, rgba(244, 247, 251, 0.36) 0%, rgba(242, 63, 80, 0.34) 55%, transparent 80%)'
+              : 'radial-gradient(circle, rgba(242, 63, 80, 0.22) 0%, rgba(214, 40, 57, 0.14) 55%, transparent 80%)',
+            mixBlendMode: 'screen',
+            animation: `uwoHearthFlicker ${fireStoked ? '0.62s' : '1.25s'} steps(3, end) infinite`,
+          }}
+        />
+        {FIREPLACE_SPARKLES.filter((sp) => !sp.stokedOnly || fireStoked).map((sp, idx) => {
+          const vars = {
+            '--uwo-dx': `${sp.dx}px`,
+            '--uwo-dy': `${sp.dy}px`,
+          } as React.CSSProperties;
+          const speed = fireStoked ? sp.duration * 0.68 : sp.duration;
+          return (
+            <span
+              key={idx}
+              style={{
+                ...vars,
+                position: 'absolute',
+                left: `${sp.left}%`,
+                bottom: `${sp.bottom}%`,
+                width: `${sp.size}px`,
+                height: `${sp.size}px`,
+                backgroundColor: sp.color,
+                opacity: fireStoked ? 0.95 : 0.56,
+                boxShadow: fireStoked ? `0 0 3px ${sp.color}` : undefined,
+                animation: `uwoFlameSparkle ${speed.toFixed(2)}s steps(6, end) ${sp.delay}s infinite`,
+              }}
+            />
+          );
+        })}
+      </div>
 
       {/* 6b. Clickable Brick Fireplace */}
       <button
@@ -1054,6 +1330,40 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           ACT 3: KITCHEN (x: 875..1211)
          ===================================================================== */}
 
+      {/* 11b. Brick Chimney Rising 16-Bit Pixel Smoke */}
+      <div
+        aria-hidden="true"
+        style={{
+          ...box(896, 0, 40, 24),
+          position: 'absolute',
+          pointerEvents: 'none',
+          zIndex: 11,
+          overflow: 'visible',
+        }}
+      >
+        {CHIMNEY_SMOKE_PUFFS.map((puff, idx) => {
+          const vars = {
+            '--uwo-dx-mid': `${puff.dxMid}px`,
+            '--uwo-dx': `${puff.dxEnd}px`,
+          } as React.CSSProperties;
+          return (
+            <span
+              key={idx}
+              style={{
+                ...vars,
+                position: 'absolute',
+                left: `${puff.left}%`,
+                top: '52%',
+                width: `${puff.size}px`,
+                height: `${puff.size}px`,
+                backgroundColor: puff.color,
+                animation: `uwoChimneySmoke ${puff.duration}s steps(10, end) ${puff.delay}s infinite`,
+              }}
+            />
+          );
+        })}
+      </div>
+
       {/* 12. Glowing Baking Oven */}
       <button
         type="button"
@@ -1072,6 +1382,38 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
         />
         <span className="world-hint">柴火烤箱 · 姜饼人烘焙坊</span>
       </button>
+
+      {/* 13a. Hot Cocoa Rising Pixel Steam */}
+      <div
+        aria-hidden="true"
+        style={{
+          ...box(952, 132, 22, 18),
+          position: 'absolute',
+          pointerEvents: 'none',
+          zIndex: 16,
+          overflow: 'visible',
+        }}
+      >
+        {COCOA_STEAM_WISPS.map((wisp, idx) => (
+          <svg
+            key={idx}
+            viewBox="0 0 3 6"
+            width="4"
+            height="8"
+            shapeRendering="crispEdges"
+            style={{
+              position: 'absolute',
+              left: `${wisp.left}%`,
+              bottom: '6%',
+              animation: `uwoCocoaSteam ${wisp.duration}s steps(8, end) ${wisp.delay}s infinite`,
+            }}
+          >
+            <rect x="1" y="0" width="1" height="2" fill="#f4f7fb" />
+            <rect x={wisp.mirror ? 2 : 0} y="2" width="1" height="2" fill="#f4f7fb" />
+            <rect x="1" y="4" width="1" height="2" fill="#f4f7fb" />
+          </svg>
+        ))}
+      </div>
 
       {/* 13. Steaming Hot Cocoa Mug */}
       <button
@@ -1206,6 +1548,138 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           aria-hidden="true"
         />
       )}
+
+      {/* 15b. Ceiling Fairy-Light Twinkle (exact painted bulb coordinates) */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          zIndex: 11,
+        }}
+      >
+        {GAMING_FAIRY_BULBS.map((bulb, idx) => {
+          const bulbColor =
+            emeraldOverdrive && bulb.color === '#f23f50' && idx % 2 === 0
+              ? '#1ee683'
+              : bulb.color;
+          const speed = emeraldOverdrive ? bulb.duration * 0.72 : bulb.duration;
+          return (
+            <span
+              key={idx}
+              style={{
+                position: 'absolute',
+                left: `${(bulb.x / W) * 100}%`,
+                top: `${(bulb.y / H) * 100}%`,
+                width: '3px',
+                height: '3px',
+                backgroundColor: bulbColor,
+                boxShadow: `0 0 4px ${bulbColor}`,
+                animation: `uwoFairyTwinkle ${speed.toFixed(2)}s steps(3, end) ${bulb.delay}s infinite`,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      {/* 15c. Interactive PC Tower under left desk (verified on panorama_1x.png: x=1300..1317, y=185..213) */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1300, 185, 17, 28), zIndex: pcBubble ? 38 : 19 }}
+        onClick={handlePcTowerClick}
+        aria-label="电竞主机 · 点击查看液冷超频状态"
+      >
+        {/* Subtle idle standby power LED pixel */}
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: '26%',
+            top: '24%',
+            width: '3px',
+            height: '2px',
+            backgroundColor: emeraldOverdrive ? '#1ee683' : '#f23f50',
+            pointerEvents: 'none',
+            animation: 'uwoPcIdleLed 2.1s steps(2, end) infinite',
+          }}
+        />
+        {/* Crisp pixel RGB pulse strip & fan LEDs when clicked */}
+        {pcPulsing && (
+          <span
+            key={pcPulseKey}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              overflow: 'visible',
+            }}
+          >
+            {/* Front bezel vertical RGB light strip */}
+            <span
+              style={{
+                position: 'absolute',
+                left: '14%',
+                top: '14%',
+                width: '2px',
+                height: '72%',
+                animation: 'uwoPcRgbPulse 1.3s steps(4, end) forwards',
+              }}
+            />
+            {/* Upper & lower liquid-cooling fan pixel glow */}
+            <span
+              style={{
+                position: 'absolute',
+                left: '34%',
+                top: '30%',
+                width: '4px',
+                height: '4px',
+                animation: 'uwoPcRgbPulse 1.3s steps(4, end) 0.1s forwards',
+              }}
+            />
+            <span
+              style={{
+                position: 'absolute',
+                left: '34%',
+                top: '58%',
+                width: '4px',
+                height: '4px',
+                animation: 'uwoPcRgbPulse 1.3s steps(4, end) 0.2s forwards',
+              }}
+            />
+            {PC_OVERCLOCK_SPARKS.map((sp, idx) => {
+              const vars = {
+                '--uwo-dx': `${sp.dx}px`,
+                '--uwo-dy': `${sp.dy}px`,
+              } as React.CSSProperties;
+              return (
+                <span
+                  key={idx}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: '44%',
+                    top: '22%',
+                    width: `${sp.size}px`,
+                    height: `${sp.size}px`,
+                    backgroundColor: sp.color,
+                    boxShadow: '0 0 0 1px #07090d',
+                    animation: `uwoPixelBurst 0.75s steps(6, end) ${sp.delay}s forwards`,
+                  }}
+                />
+              );
+            })}
+          </span>
+        )}
+        {pcBubble && (
+          <span className={emeraldOverdrive ? 'px-bubble emerald' : 'px-bubble'}>
+            ❄ 液冷超频运行中 · 圣诞开黑稳锁 999 FPS！
+          </span>
+        )}
+        {!pcBubble && <span className="world-hint green">电竞主机 · 液冷超频</span>}
+      </button>
 
       {/* 16a. Left Monitor (Valorant Aim Lab) */}
       <button
@@ -1521,6 +1995,60 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
       {/* =====================================================================
           ACT 5: ATTIC STUDY & BALCONY (x: 1621..2122)
          ===================================================================== */}
+
+      {/* 23b. Attic Desk Lamp Gentle Breathing Emerald Banker Glow (verified on panorama_1x.png) */}
+      <div
+        aria-hidden="true"
+        style={{
+          ...box(1720, 127, 38, 32),
+          position: 'absolute',
+          pointerEvents: 'none',
+          zIndex: 11,
+          overflow: 'visible',
+        }}
+      >
+        {/* Emerald-green banker shade subtle stepped breathing halo */}
+        <span
+          style={{
+            position: 'absolute',
+            left: '22%',
+            top: '6%',
+            width: '56%',
+            height: '38%',
+            background:
+              'radial-gradient(ellipse at center, rgba(30, 230, 131, 0.34) 0%, rgba(20, 102, 65, 0.16) 58%, transparent 82%)',
+            mixBlendMode: 'screen',
+            animation: 'uwoDeskLampBreathe 3.2s steps(4, end) infinite',
+          }}
+        />
+        {/* Soft warm-white desk cone shimmer beneath shade */}
+        <span
+          style={{
+            position: 'absolute',
+            left: '4%',
+            top: '34%',
+            width: '92%',
+            height: '64%',
+            background:
+              'radial-gradient(ellipse at 50% 18%, rgba(244, 247, 251, 0.24) 0%, rgba(30, 230, 131, 0.12) 52%, transparent 80%)',
+            mixBlendMode: 'screen',
+            animation: 'uwoDeskLampBreathe 3.2s steps(4, end) -0.8s infinite',
+          }}
+        />
+        {/* Tiny crisp 2px pixel highlight glint on green glass shade */}
+        <span
+          style={{
+            position: 'absolute',
+            left: '44%',
+            top: '20%',
+            width: '2px',
+            height: '2px',
+            backgroundColor: '#f4f7fb',
+            boxShadow: '0 0 3px #1ee683',
+            animation: 'uwoDeskLampBreathe 2.4s steps(3, end) infinite',
+          }}
+        />
+      </div>
 
       {/* 24. Christmas Snow Globe */}
       <button

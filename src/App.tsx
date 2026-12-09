@@ -1,22 +1,131 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Component,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ErrorInfo,
+  type ReactNode,
+} from 'react';
 import { spatialAudio, type SfxName } from './audio/spatialAudio';
 import { HudOverlay } from './components/HudOverlay';
 import { ParallaxWorld } from './components/ParallaxWorld';
 import { SceneTransition, type TransitionKind } from './components/SceneTransition';
-import { AimLabModal } from './components/modals/AimLabModal';
-import { ChimneyDropModal } from './components/modals/ChimneyDropModal';
-import { FridgeAlbumModal } from './components/modals/FridgeAlbumModal';
-import { GingerbreadModal } from './components/modals/GingerbreadModal';
-import { LetterModal } from './components/modals/LetterModal';
-import { PosterCardModal } from './components/modals/PosterCardModal';
-import { SnowballFightModal } from './components/modals/SnowballFightModal';
-import { SnowmanStudioModal } from './components/modals/SnowmanStudioModal';
-import { TreeCollectionModal } from './components/modals/TreeCollectionModal';
 import { UnifiedWorldOverlays } from './components/world/UnifiedWorldOverlays';
 import { ORNAMENTS, resolveActiveFriendLetter } from './data/friends';
 import { useStoryState } from './state/useStoryState';
 import type { ModalType, OrnamentId, ToastItem } from './types';
 import { assetUrl } from './utils/assetUrl';
+
+interface ModalErrorBoundaryProps {
+  onClose: () => void;
+  children: ReactNode;
+}
+
+interface ModalErrorBoundaryState {
+  errorMessage: string | null;
+}
+
+class ModalErrorBoundary extends Component<ModalErrorBoundaryProps, ModalErrorBoundaryState> {
+  state: ModalErrorBoundaryState = { errorMessage: null };
+
+  static getDerivedStateFromError(error: Error): ModalErrorBoundaryState {
+    return { errorMessage: error?.message || '页面模块加载失败' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[ChristmasStorybook] Modal render/load error:', error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.errorMessage) {
+      return (
+        <div
+          className="fs-stage"
+          role="dialog"
+          aria-modal="true"
+          aria-label="模块加载异常"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '18px',
+            padding: '28px',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '12px', color: '#f23f50' }}>
+            STAGE LOAD ERROR
+          </div>
+          <div style={{ fontSize: '16px', color: '#f4f7fb', maxWidth: '480px', lineHeight: 1.7 }}>
+            场景模块未能顺利加载：{this.state.errorMessage}
+          </div>
+          <div style={{ display: 'flex', gap: '14px' }}>
+            <button
+              type="button"
+              className="px-btn crimson"
+              onClick={() => this.setState({ errorMessage: null })}
+            >
+              重试打开
+            </button>
+            <button type="button" className="px-btn ghost" onClick={this.props.onClose}>
+              ← 返回小屋
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const loadAimLabModal = () =>
+  import('./components/modals/AimLabModal').then((m) => ({ default: m.AimLabModal }));
+const loadChimneyDropModal = () =>
+  import('./components/modals/ChimneyDropModal').then((m) => ({ default: m.ChimneyDropModal }));
+const loadFridgeAlbumModal = () =>
+  import('./components/modals/FridgeAlbumModal').then((m) => ({ default: m.FridgeAlbumModal }));
+const loadGingerbreadModal = () =>
+  import('./components/modals/GingerbreadModal').then((m) => ({ default: m.GingerbreadModal }));
+const loadLetterModal = () =>
+  import('./components/modals/LetterModal').then((m) => ({ default: m.LetterModal }));
+const loadPosterCardModal = () =>
+  import('./components/modals/PosterCardModal').then((m) => ({ default: m.PosterCardModal }));
+const loadSnowballFightModal = () =>
+  import('./components/modals/SnowballFightModal').then((m) => ({ default: m.SnowballFightModal }));
+const loadSnowmanStudioModal = () =>
+  import('./components/modals/SnowmanStudioModal').then((m) => ({ default: m.SnowmanStudioModal }));
+const loadTreeCollectionModal = () =>
+  import('./components/modals/TreeCollectionModal').then((m) => ({
+    default: m.TreeCollectionModal,
+  }));
+
+const AimLabModal = lazy(loadAimLabModal);
+const ChimneyDropModal = lazy(loadChimneyDropModal);
+const FridgeAlbumModal = lazy(loadFridgeAlbumModal);
+const GingerbreadModal = lazy(loadGingerbreadModal);
+const LetterModal = lazy(loadLetterModal);
+const PosterCardModal = lazy(loadPosterCardModal);
+const SnowballFightModal = lazy(loadSnowballFightModal);
+const SnowmanStudioModal = lazy(loadSnowmanStudioModal);
+const TreeCollectionModal = lazy(loadTreeCollectionModal);
+
+const MODAL_PRELOADERS: Record<Exclude<ModalType, null>, () => Promise<unknown>> = {
+  aim_lab: loadAimLabModal,
+  chimney_drop: loadChimneyDropModal,
+  fridge_album: loadFridgeAlbumModal,
+  gingerbread: loadGingerbreadModal,
+  letter: loadLetterModal,
+  link_generator: loadLetterModal,
+  poster_card: loadPosterCardModal,
+  snowball_fight: loadSnowballFightModal,
+  snowman_studio: loadSnowmanStudioModal,
+  tree_collection: loadTreeCollectionModal,
+};
 
 /**
  * Exact normalized scroll coordinates for jumping from the Tree Collection clues
@@ -173,6 +282,10 @@ export function App() {
   const transitionToModal = useCallback((nextModal: ModalType) => {
     if (transMidTimerRef.current) window.clearTimeout(transMidTimerRef.current);
     if (transEndTimerRef.current) window.clearTimeout(transEndTimerRef.current);
+
+    if (nextModal !== null) {
+      void MODAL_PRELOADERS[nextModal]().catch(() => undefined);
+    }
 
     const meta: TransitionMeta =
       nextModal !== null
@@ -348,117 +461,121 @@ export function App() {
       )}
 
       {/* ===== FULLSCREEN CINEMATIC STAGES ===== */}
-      {activeModal === 'letter' && (
-        <LetterModal
-          letter={friendLetter}
-          initialMode="read"
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+      <ModalErrorBoundary key={activeModal ?? 'none'} onClose={() => transitionToModal(null)}>
+        <Suspense fallback={<div className="fs-stage" aria-hidden="true" />}>
+          {activeModal === 'letter' && (
+            <LetterModal
+              letter={friendLetter}
+              initialMode="read"
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'link_generator' && (
-        <LetterModal
-          letter={friendLetter}
-          initialMode="generator"
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'link_generator' && (
+            <LetterModal
+              letter={friendLetter}
+              initialMode="generator"
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'snowman_studio' && (
-        <SnowmanStudioModal
-          outfit={state.snowmanOutfit}
-          onSave={(outfit) => {
-            setSnowmanOutfit(outfit);
-            pushToast('☃️', '雪人换装已保存', '你的专属雪人已立在屋外雪地里', 'emerald');
-          }}
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'snowman_studio' && (
+            <SnowmanStudioModal
+              outfit={state.snowmanOutfit}
+              onSave={(outfit) => {
+                setSnowmanOutfit(outfit);
+                pushToast('☃️', '雪人换装已保存', '你的专属雪人已立在屋外雪地里', 'emerald');
+              }}
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'snowball_fight' && (
-        <SnowballFightModal
-          highScore={state.highScores.snowball}
-          onFinish={(score, unlocked) => {
-            recordHighScore('snowball', score);
-            if (unlocked) unlockOrnament('snowflake');
-          }}
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'snowball_fight' && (
+            <SnowballFightModal
+              highScore={state.highScores.snowball}
+              onFinish={(score, unlocked) => {
+                recordHighScore('snowball', score);
+                if (unlocked) unlockOrnament('snowflake');
+              }}
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'gingerbread' && (
-        <GingerbreadModal
-          highScore={state.highScores.gingerbread}
-          onFinish={(score, perfect, burnt) => {
-            recordHighScore('gingerbread', score);
-            if (perfect) unlockOrnament('gingerbread');
-            if (burnt) {
-              markBurntGingerbread();
-              pushToast('🖤', '解锁搞笑彩蛋 · 黑炭姜饼人', '烤箱冒出一阵可疑的黑烟…', 'crimson');
-            }
-          }}
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'gingerbread' && (
+            <GingerbreadModal
+              highScore={state.highScores.gingerbread}
+              onFinish={(score, perfect, burnt) => {
+                recordHighScore('gingerbread', score);
+                if (perfect) unlockOrnament('gingerbread');
+                if (burnt) {
+                  markBurntGingerbread();
+                  pushToast('🖤', '解锁搞笑彩蛋 · 黑炭姜饼人', '烤箱冒出一阵可疑的黑烟…', 'crimson');
+                }
+              }}
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'fridge_album' && (
-        <FridgeAlbumModal
-          initialMemoryId={fridgeMemoryId}
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'fridge_album' && (
+            <FridgeAlbumModal
+              initialMemoryId={fridgeMemoryId}
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'aim_lab' && (
-        <AimLabModal
-          highScore={state.highScores.aimLab}
-          onFinish={(score, unlocked) => {
-            recordHighScore('aimLab', score);
-            if (unlocked) unlockOrnament('gamepad');
-          }}
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'aim_lab' && (
+            <AimLabModal
+              highScore={state.highScores.aimLab}
+              onFinish={(score, unlocked) => {
+                recordHighScore('aimLab', score);
+                if (unlocked) unlockOrnament('gamepad');
+              }}
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'chimney_drop' && (
-        <ChimneyDropModal
-          highScore={state.highScores.chimney}
-          onFinish={(_delivered, score, unlocked) => {
-            recordHighScore('chimney', score);
-            if (unlocked) unlockOrnament('reindeer_bell');
-          }}
-          onClose={() => transitionToModal(null)}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'chimney_drop' && (
+            <ChimneyDropModal
+              highScore={state.highScores.chimney}
+              onFinish={(_delivered, score, unlocked) => {
+                recordHighScore('chimney', score);
+                if (unlocked) unlockOrnament('reindeer_bell');
+              }}
+              onClose={() => transitionToModal(null)}
+              playSfx={playSfx}
+            />
+          )}
 
-      {activeModal === 'tree_collection' && (
-        <TreeCollectionModal
-          unlockedOrnaments={state.unlockedOrnaments}
-          onClose={() => transitionToModal(null)}
-          onJumpToAct={(act) => {
-            transitionToModal(null);
-            window.setTimeout(() => handleJumpToAct(act), 280);
-          }}
-          onOpenPosterCard={() => transitionToModal('poster_card')}
-        />
-      )}
+          {activeModal === 'tree_collection' && (
+            <TreeCollectionModal
+              unlockedOrnaments={state.unlockedOrnaments}
+              onClose={() => transitionToModal(null)}
+              onJumpToAct={(act) => {
+                transitionToModal(null);
+                window.setTimeout(() => handleJumpToAct(act), 280);
+              }}
+              onOpenPosterCard={() => transitionToModal('poster_card')}
+            />
+          )}
 
-      {activeModal === 'poster_card' && (
-        <PosterCardModal
-          letter={friendLetter}
-          state={state}
-          onClose={() => transitionToModal(null)}
-          onOpenGenerator={() => transitionToModal('link_generator')}
-          playSfx={playSfx}
-        />
-      )}
+          {activeModal === 'poster_card' && (
+            <PosterCardModal
+              letter={friendLetter}
+              state={state}
+              onClose={() => transitionToModal(null)}
+              onOpenGenerator={() => transitionToModal('link_generator')}
+              playSfx={playSfx}
+            />
+          )}
+        </Suspense>
+      </ModalErrorBoundary>
 
       {/* Fullscreen Iris / Curtain / Scanline Cinematic Wipe Overlay */}
       <SceneTransition

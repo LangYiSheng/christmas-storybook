@@ -94,6 +94,8 @@ const PALETTES: FireworkPalette[] = [
   },
 ];
 
+const MAX_SPARKS = 540;
+
 export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
   friendWish,
   fireworksLaunched,
@@ -106,22 +108,31 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
   const rocketsRef = useRef<Rocket[]>([]);
   const sparksRef = useRef<Spark[]>([]);
   const burstRingsRef = useRef<PixelBurstRing[]>([]);
-  const sizeRef = useRef({ width: 960, height: 640 });
+  const sizeRef = useRef({ width: 960, height: 640, dpr: 1 });
   const paletteCursorRef = useRef(0);
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const lastTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const prevTriggerRef = useRef<number>(launchTrigger);
-  const timeoutsRef = useRef<number[]>([]);
+  const timeoutsRef = useRef<Set<number>>(new Set());
   const onLaunchFireworkRef = useRef(onLaunchFirework);
 
   useEffect(() => {
     onLaunchFireworkRef.current = onLaunchFirework;
   }, [onLaunchFirework]);
 
+  const scheduleSalvoTimeout = useCallback((fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      timeoutsRef.current.delete(id);
+      fn();
+    }, delayMs);
+    timeoutsRef.current.add(id);
+  }, []);
+
   const spawnRocket = useCallback(
     (targetX: number, targetY: number, forcedPaletteIdx?: number) => {
       const { width, height } = sizeRef.current;
-      const clampedX = Math.max(48, Math.min(width - 48, targetX));
-      const clampedY = Math.max(height * 0.12, Math.min(height * 0.62, targetY));
+      const clampedX = Math.max(24, Math.min(width - 24, targetX));
+      const clampedY = Math.max(height * 0.08, Math.min(height * 0.72, targetY));
 
       const paletteIdx =
         forcedPaletteIdx !== undefined
@@ -130,12 +141,12 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
       const palette = PALETTES[paletteIdx];
 
       const startX = Math.max(
-        40,
-        Math.min(width - 40, clampedX + (Math.random() - 0.5) * 84)
+        24,
+        Math.min(width - 24, clampedX + (Math.random() - 0.5) * 64)
       );
-      const startY = height * (0.86 + Math.random() * 0.08);
+      const startY = height * (0.88 + Math.random() * 0.07);
       const distance = Math.hypot(clampedX - startX, clampedY - startY);
-      const duration = Math.max(0.46, Math.min(0.76, distance / 680));
+      const duration = Math.max(0.32, Math.min(0.58, distance / 820));
 
       rocketsRef.current.push({
         x: startX,
@@ -155,6 +166,30 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
     []
   );
 
+  // Festive 3-rocket Crimson / Snow-White / Emerald fanfare salvo centered on a double-click spot
+  const launchFanfareSalvo = useCallback(
+    (centerX: number, centerY: number) => {
+      const { width, height } = sizeRef.current;
+      const spreadX = Math.max(46, Math.min(110, width * 0.14));
+      const fanfareShots = [
+        { x: centerX - spreadX, y: centerY + 12, delay: 0, palette: 0 }, // Christmas Crimson
+        { x: centerX, y: Math.max(height * 0.1, centerY - 24), delay: 110, palette: 2 }, // Snow White
+        { x: centerX + spreadX, y: centerY + 12, delay: 220, palette: 1 }, // Emerald Green
+      ];
+
+      for (const shot of fanfareShots) {
+        if (shot.delay === 0) {
+          spawnRocket(shot.x, shot.y, shot.palette);
+        } else {
+          scheduleSalvoTimeout(() => {
+            spawnRocket(shot.x, shot.y, shot.palette);
+          }, shot.delay);
+        }
+      }
+    },
+    [scheduleSalvoTimeout, spawnRocket]
+  );
+
   // Celebratory 3-rocket salvo whenever launchTrigger increments (> 0)
   useEffect(() => {
     if (launchTrigger <= 0 || launchTrigger <= prevTriggerRef.current) {
@@ -164,17 +199,14 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
     prevTriggerRef.current = launchTrigger;
     onLaunchFireworkRef.current();
 
-    const basePalette = paletteCursorRef.current;
-    paletteCursorRef.current += 3;
-
     const salvoTargets = [
-      { rx: 0.27, ry: 0.26, delay: 0, palette: basePalette },
-      { rx: 0.51, ry: 0.19, delay: 230, palette: basePalette + 1 },
-      { rx: 0.74, ry: 0.27, delay: 470, palette: basePalette + 2 },
+      { rx: 0.27, ry: 0.26, delay: 0, palette: 0 }, // Crimson
+      { rx: 0.51, ry: 0.19, delay: 220, palette: 2 }, // Snow White
+      { rx: 0.74, ry: 0.27, delay: 440, palette: 1 }, // Emerald
     ];
 
     for (const shot of salvoTargets) {
-      const timerId = window.setTimeout(() => {
+      scheduleSalvoTimeout(() => {
         const { width, height } = sizeRef.current;
         spawnRocket(
           width * (shot.rx + (Math.random() - 0.5) * 0.05),
@@ -182,17 +214,15 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
           shot.palette
         );
       }, shot.delay);
-      timeoutsRef.current.push(timerId);
     }
-  }, [launchTrigger, spawnRocket]);
+  }, [launchTrigger, scheduleSalvoTimeout, spawnRocket]);
 
   // Clear pending salvo timers on unmount
   useEffect(() => {
+    const timers = timeoutsRef.current;
     return () => {
-      for (const id of timeoutsRef.current) {
-        window.clearTimeout(id);
-      }
-      timeoutsRef.current = [];
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
     };
   }, []);
 
@@ -205,12 +235,16 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
     if (!ctx) return;
 
     const resize = () => {
-      const width = Math.max(300, container.clientWidth);
-      const height = Math.max(300, container.clientHeight);
+      const width = Math.max(240, container.clientWidth);
+      const height = Math.max(200, container.clientHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      sizeRef.current = { width, height };
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      sizeRef.current = { width, height, dpr };
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.imageSmoothingEnabled = false;
     };
@@ -218,6 +252,14 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(container);
+    window.addEventListener('resize', resize);
+
+    const pushSpark = (spark: Spark) => {
+      if (sparksRef.current.length >= MAX_SPARKS) {
+        sparksRef.current.shift();
+      }
+      sparksRef.current.push(spark);
+    };
 
     const burstRocket = (rocket: Rocket) => {
       const { targetX: x, targetY: y, palette } = rocket;
@@ -241,7 +283,7 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
       for (let i = 0; i < outerCount; i++) {
         const angle = (i / outerCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
         const speed = outerSpeedBase * (0.86 + Math.random() * 0.28);
-        sparksRef.current.push({
+        pushSpark({
           x,
           y,
           vx: Math.cos(angle) * speed,
@@ -265,7 +307,7 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
       for (let i = 0; i < innerCount; i++) {
         const angle = (i / innerCount) * Math.PI * 2 + Math.PI / innerCount;
         const speed = innerSpeedBase * (0.85 + Math.random() * 0.24);
-        sparksRef.current.push({
+        pushSpark({
           x,
           y,
           vx: Math.cos(angle) * speed,
@@ -288,7 +330,7 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
       for (let i = 0; i < emberCount; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 28 + Math.random() * (outerSpeedBase * 0.72);
-        sparksRef.current.push({
+        pushSpark({
           x,
           y,
           vx: Math.cos(angle) * speed,
@@ -395,7 +437,7 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
 
         // Occasional tiny falling tail spark while ascending
         if (Math.random() < 0.42) {
-          sparksRef.current.push({
+          pushSpark({
             x: r.x + (Math.random() - 0.5) * 3,
             y: r.y + 3,
             vx: (Math.random() - 0.5) * 18,
@@ -442,25 +484,25 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
         s.y += s.vy * dt;
 
         const norm = s.life / s.maxLife;
-        let alpha = 1 - Math.pow(norm, 1.75);
+        let alpha = Math.ceil((1 - Math.pow(norm, 1.75)) * 5) / 5;
         if (s.twinkle && norm > 0.36) {
-          const blink = 0.32 + 0.68 * (0.5 + 0.5 * Math.sin(clock * 22 + s.twinklePhase));
+          const blink = Math.sin(clock * 22 + s.twinklePhase) > 0.1 ? 1 : 0.34;
           alpha *= blink;
         }
 
-        // Crisp square gravity pixel trail
+        // Crisp 2px-grid-snapped square gravity pixel trail
         for (let k = 0; k < s.trail.length; k++) {
           const pt = s.trail[k];
           const tr = (k + 1) / (s.trail.length + 1);
           ctx.globalAlpha = alpha * tr * 0.48;
           ctx.fillStyle = s.color;
           const tSize = Math.max(2, s.size - 1);
-          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), tSize, tSize);
+          ctx.fillRect(Math.round(pt.x / 2) * 2, Math.round(pt.y / 2) * 2, tSize, tSize);
         }
 
         // Sharp 16-bit pixel head + optional pixel cross glint
-        const px = Math.round(s.x);
-        const py = Math.round(s.y);
+        const px = Math.round(s.x / 2) * 2;
+        const py = Math.round(s.y / 2) * 2;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = norm < 0.14 ? '#f4f7fb' : s.color;
 
@@ -483,11 +525,16 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
     return () => {
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
+      window.removeEventListener('resize', resize);
     };
   }, []);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     pointerDownRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePointerCancel = () => {
+    pointerDownRef.current = null;
   };
 
   const handlePointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -503,6 +550,21 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
     const localX = e.clientX - rect.left;
     const localY = e.clientY - rect.top;
 
+    const now = performance.now();
+    const prevTap = lastTapRef.current;
+    if (
+      prevTap &&
+      now - prevTap.time <= 340 &&
+      Math.hypot(localX - prevTap.x, localY - prevTap.y) <= 44
+    ) {
+      // Double-click / double-tap -> festive 3-rocket crimson/emerald/white fanfare salvo
+      lastTapRef.current = null;
+      launchFanfareSalvo(localX, localY);
+      onLaunchFirework();
+      return;
+    }
+
+    lastTapRef.current = { x: localX, y: localY, time: now };
     spawnRocket(localX, localY);
     onLaunchFirework();
   };
@@ -552,12 +614,14 @@ export const BalconyFireworksCanvas: FC<BalconyFireworksCanvasProps> = ({
         }
       `}</style>
 
-      {/* Full sky overlay canvas — click anywhere in the sky to launch crisp pixel fireworks */}
+      {/* Full sky overlay canvas — click anywhere for instant rocket, double-click for 3-rocket fanfare salvo */}
       <canvas
         ref={canvasRef}
         className="pixel-art"
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onDoubleClick={(e) => e.preventDefault()}
         style={{
           position: 'absolute',
           inset: 0,

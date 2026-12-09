@@ -89,9 +89,9 @@ function zoneWeight(
 
 // Strict v3 Sharp Retro 16-Bit Noir Christmas palette (zero muddy yellow/brown)
 const SNOW_COLORS = ['#f4f7fb', '#f4f7fb', '#bfd4ec'] as const;
-const EMBER_COLORS = ['#f23f50', '#f23f50', '#d62839', '#fff5f5'] as const;
+const EMBER_COLORS = ['#f23f50', '#f23f50', '#d62839', '#f4f7fb'] as const;
 const DUST_COLORS = ['#f4f7fb', '#bfd4ec'] as const;
-const GAMING_COLORS = ['#ff4655', '#1ee683'] as const;
+const GAMING_COLORS = ['#f23f50', '#1ee683'] as const;
 const EMERALD_COLORS = ['#1ee683', '#1ee683', '#146641', '#f4f7fb'] as const;
 
 export const AmbientParticles: FC<AmbientParticlesProps> = ({
@@ -129,108 +129,119 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
     handleResize();
     window.addEventListener('resize', handleResize);
 
-    // 1. Snowflakes pool (Outdoors 0.08..0.30 & Balcony 0.82..1.0)
-    const snowPool: SnowParticle[] = Array.from({ length: 82 }, () => {
-      const size = Math.random() < 0.5 ? 2 : Math.random() < 0.84 ? 3 : 4;
+    // 1. Snowflakes pool (Act 1 Outdoors 0.08..0.32 & Act 5 Balcony 0.84..1.0)
+    const snowPool: SnowParticle[] = Array.from({ length: 76 }, () => {
+      const size = Math.random() < 0.52 ? 2 : Math.random() < 0.86 ? 3 : 4;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        vy: 28 + size * 13 + Math.random() * 20,
-        vx: -10 - Math.random() * 14,
+        vy: 24 + size * 12 + Math.random() * 18,
+        vx: -8 - Math.random() * 12,
         size,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.48 + Math.random() * 0.46,
+        alpha: 0.44 + Math.random() * 0.44,
         colorIdx: Math.floor(Math.random() * SNOW_COLORS.length),
       };
     });
 
-    // 2. Crimson & white-hot fireplace embers pool (Living Room 0.26..0.52, left hearth)
+    // 2. Crimson & snow-white fireplace embers pool (Act 2 Living Room 0.26..0.52)
     const spawnEmber = (randomY: boolean): EmberParticle => ({
-      x: width * (0.02 + Math.random() * 0.34),
-      y: randomY ? height * (0.28 + Math.random() * 0.72) : height * (0.72 + Math.random() * 0.28),
-      vy: -(28 + Math.random() * 48),
-      vx: 6 + Math.random() * 22,
-      size: Math.random() < 0.55 ? 2 : Math.random() < 0.88 ? 3 : 4,
-      life: randomY ? Math.random() * 2.4 : 0,
-      maxLife: 2.0 + Math.random() * 2.4,
+      x: width * (0.04 + Math.random() * 0.36),
+      y: randomY ? height * (0.28 + Math.random() * 0.72) : height * (0.74 + Math.random() * 0.26),
+      vy: -(18 + Math.random() * 34),
+      vx: 4 + Math.random() * 16,
+      size: Math.random() < 0.58 ? 2 : Math.random() < 0.9 ? 3 : 4,
+      life: randomY ? Math.random() * 2.6 : 0,
+      maxLife: 2.4 + Math.random() * 2.6,
       phase: Math.random() * Math.PI * 2,
       colorIdx: Math.floor(Math.random() * EMBER_COLORS.length),
     });
-    const emberPool: EmberParticle[] = Array.from({ length: 56 }, () => spawnEmber(true));
+    const emberPool: EmberParticle[] = Array.from({ length: 48 }, () => spawnEmber(true));
 
-    // 3. Subtle sparse snow dust motes (Living Room 0.26..0.52)
-    const dustPool: DustMote[] = Array.from({ length: 22 }, () => ({
+    // 3. Subtle sparse dust motes (Act 2 Living Room & Act 5 Attic Study)
+    const dustPool: DustMote[] = Array.from({ length: 20 }, () => ({
       x: Math.random() * width,
-      y: height * (0.1 + Math.random() * 0.82),
-      vx: (Math.random() - 0.5) * 9,
-      vy: -(2.5 + Math.random() * 6),
-      size: Math.random() < 0.72 ? 2 : 3,
+      y: height * (0.12 + Math.random() * 0.78),
+      vx: (Math.random() - 0.5) * 8,
+      vy: -(2 + Math.random() * 5),
+      size: Math.random() < 0.75 ? 2 : 3,
       phase: Math.random() * Math.PI * 2,
-      speed: 0.9 + Math.random() * 1.4,
+      speed: 0.9 + Math.random() * 1.3,
       colorIdx: Math.floor(Math.random() * DUST_COLORS.length),
     }));
 
-    // 4. Delicate rising white pixel steam squares (Kitchen 0.50..0.68)
+    // 4. Delicate rising white pixel steam squares (Act 3 Kitchen 0.50..0.68)
     const spawnSteam = (randomLife: boolean): SteamSquare => ({
       x: width * (0.18 + Math.random() * 0.64),
       y: height * (0.48 + Math.random() * 0.38),
-      vy: -(16 + Math.random() * 22),
+      vy: -(14 + Math.random() * 18),
       life: randomLife ? Math.random() * 3.0 : 0,
-      maxLife: 2.4 + Math.random() * 2.2,
-      size: Math.random() < 0.45 ? 2 : Math.random() < 0.82 ? 3 : 4,
+      maxLife: 2.5 + Math.random() * 2.2,
+      size: Math.random() < 0.55 ? 2 : 3,
       phase: Math.random() * Math.PI * 2,
     });
-    const steamPool: SteamSquare[] = Array.from({ length: 34 }, () => spawnSteam(true));
+    const steamPool: SteamSquare[] = Array.from({ length: 24 }, () => spawnSteam(true));
 
-    // 5. Gaming Room crimson/emerald square pixels & Emerald Overdrive rain/sparkles (0.66..0.85)
-    const gamingPool: GamingPixel[] = Array.from({ length: 68 }, (_, idx) => ({
+    // 5. Act 4 Gaming Room ambient pixels & subtle Emerald Overdrive pixel fireflies (0.66..0.88)
+    const gamingPool: GamingPixel[] = Array.from({ length: 52 }, (_, idx) => ({
       x: Math.random() * width,
-      y: Math.random() * height,
-      floatVy: -(8 + Math.random() * 20),
-      rainVy: 76 + Math.random() * 88,
-      vx: (Math.random() - 0.5) * 12,
-      size: Math.random() < 0.48 ? 2 : Math.random() < 0.84 ? 3 : 4,
+      y: height * (0.1 + Math.random() * 0.84),
+      floatVy: -(5 + Math.random() * 14),
+      rainVy: -(10 + Math.random() * 16),
+      vx: (Math.random() - 0.5) * 14,
+      size: Math.random() < 0.56 ? 2 : Math.random() < 0.9 ? 3 : 4,
       phase: Math.random() * Math.PI * 2,
-      twinkleSpeed: 2.0 + Math.random() * 3.2,
-      isRain: idx % 2 === 0,
+      twinkleSpeed: 1.8 + Math.random() * 2.6,
+      isRain: idx % 3 === 0,
       normalColorIdx: idx % GAMING_COLORS.length,
       emeraldColorIdx: Math.floor(Math.random() * EMERALD_COLORS.length),
     }));
 
     let rafId = 0;
+    let paused = false;
     let lastTime = performance.now();
     let clock = 0;
     let overdriveBlend = propsRef.current.emeraldOverdrive ? 1 : 0;
     let stokedBlend = propsRef.current.fireStoked ? 1 : 0;
 
+    const viewportRoot = canvas.closest('main.world-viewport') ?? document.body;
+
+    const isFullscreenModalOpen = () =>
+      Boolean(viewportRoot.querySelector('.fs-stage, [aria-modal="true"]'));
+
     const render = (now: number) => {
+      rafId = 0;
+      if (paused) return;
+
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       clock += dt;
 
       const { progress: p, emeraldOverdrive: overdrive, fireStoked: stoked } = propsRef.current;
 
-      overdriveBlend += ((overdrive ? 1 : 0) - overdriveBlend) * Math.min(1, dt * 4.5);
+      overdriveBlend += ((overdrive ? 1 : 0) - overdriveBlend) * Math.min(1, dt * 4.2);
       stokedBlend += ((stoked ? 1 : 0) - stokedBlend) * Math.min(1, dt * 3.5);
 
       ctx.clearRect(0, 0, width, height);
 
-      // Compute smooth zone intensities aligned to v3 act spans
-      const outdoorsW = zoneWeight(p, 0.08, 0.12, 0.26, 0.30);
-      const balconyW = zoneWeight(p, 0.82, 0.87, 1.0, 1.0);
+      // Compute smooth zone intensities aligned to all 5 v3 acts
+      const outdoorsW = zoneWeight(p, 0.08, 0.12, 0.27, 0.32);
+      const balconyW = zoneWeight(p, 0.84, 0.89, 1.0, 1.0);
       const snowW = Math.min(1, outdoorsW + balconyW);
 
-      const livingW = zoneWeight(p, 0.26, 0.31, 0.47, 0.52);
+      const livingW = zoneWeight(p, 0.26, 0.32, 0.47, 0.52);
       const kitchenW = zoneWeight(p, 0.50, 0.54, 0.64, 0.68);
-      const gamingW = zoneWeight(p, 0.66, 0.70, 0.81, 0.85);
+      const gamingW = zoneWeight(p, 0.66, 0.71, 0.83, 0.88);
+      const atticW = zoneWeight(p, 0.84, 0.88, 0.94, 0.98);
+      const dustW = Math.max(livingW, atticW * 0.7);
 
       // -----------------------------------------------------------------------
-      // Layer 1: Outdoors (0.08..0.30) & Balcony (0.82..1.0) Pixel Snowflakes
+      // Layer 1: Act 1 Outdoors & Act 5 Balcony Crisp Pixel Snowflakes
       // -----------------------------------------------------------------------
       if (snowW > 0.01) {
         for (let i = 0; i < snowPool.length; i++) {
           const s = snowPool[i];
-          const sway = Math.sin(clock * 1.15 + s.phase) * 14;
+          const sway = Math.sin(clock * 1.1 + s.phase) * 12;
           s.x += (s.vx + sway) * dt;
           s.y += s.vy * dt;
 
@@ -242,20 +253,20 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
           if (s.x > width + 8) s.x -= width + 16;
 
           const twinkle =
-            balconyW > 0.2 ? 0.74 + Math.sin(clock * 3.4 + s.phase) * 0.26 : 1;
+            balconyW > 0.2 ? (Math.sin(clock * 3.2 + s.phase) > -0.15 ? 1 : 0.58) : 1;
 
-          ctx.globalAlpha = snowW * s.alpha * twinkle * 0.88;
+          ctx.globalAlpha = snowW * s.alpha * twinkle * 0.84;
           ctx.fillStyle = SNOW_COLORS[s.colorIdx];
-          ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+          ctx.fillRect(Math.round(s.x / 2) * 2, Math.round(s.y / 2) * 2, s.size, s.size);
         }
       }
 
       // -----------------------------------------------------------------------
-      // Layer 2: Living Room (0.26..0.52) Crimson & White-Hot Fireplace Embers
+      // Layer 2: Act 2 Living Room Lazy Warm Embers (boosted when fireStoked)
       // -----------------------------------------------------------------------
       if (livingW > 0.01) {
-        const activeEmbers = Math.round(20 + stokedBlend * 36);
-        const speedBoost = 1 + stokedBlend * 0.6;
+        const activeEmbers = Math.round(8 + stokedBlend * 38);
+        const speedBoost = 0.85 + stokedBlend * 0.55;
 
         for (let i = 0; i < activeEmbers; i++) {
           const e = emberPool[i];
@@ -265,24 +276,27 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
             continue;
           }
 
-          const sway = Math.sin(clock * 2.5 + e.phase) * 18;
+          const sway = Math.sin(clock * 2.0 + e.phase) * 16;
           e.x += (e.vx + sway) * dt;
           e.y += e.vy * speedBoost * dt;
 
           const normLife = e.life / e.maxLife;
           const fadeIn = Math.min(1, normLife * 5);
           const fadeOut = 1 - smoothstep(0.55, 1, normLife);
-          const flicker = 0.7 + Math.sin(clock * 10 + e.phase) * 0.3;
+          const flicker = Math.sin(clock * 9 + e.phase) > -0.2 ? 1 : 0.48;
 
-          ctx.globalAlpha = livingW * fadeIn * fadeOut * flicker * (0.78 + stokedBlend * 0.22);
+          ctx.globalAlpha =
+            livingW * fadeIn * fadeOut * flicker * (0.28 + stokedBlend * 0.62);
           ctx.fillStyle = EMBER_COLORS[e.colorIdx];
-          ctx.fillRect(Math.round(e.x), Math.round(e.y), e.size, e.size);
+          ctx.fillRect(Math.round(e.x / 2) * 2, Math.round(e.y / 2) * 2, e.size, e.size);
         }
+      }
 
-        // Subtle sparse snow dust motes in the living room
+      // Subtle sparse snow-white dust motes in Act 2 Living Room & Act 5 Attic Study
+      if (dustW > 0.01) {
         for (let i = 0; i < dustPool.length; i++) {
           const d = dustPool[i];
-          d.x += (d.vx + Math.sin(clock * 0.7 + d.phase) * 7) * dt;
+          d.x += (d.vx + Math.sin(clock * 0.65 + d.phase) * 7) * dt;
           d.y += d.vy * dt;
 
           if (d.y < -8) {
@@ -292,15 +306,15 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
           if (d.x < -8) d.x += width + 16;
           if (d.x > width + 8) d.x -= width + 16;
 
-          const pulse = 0.3 + (0.5 + 0.5 * Math.sin(clock * d.speed + d.phase)) * 0.7;
-          ctx.globalAlpha = livingW * pulse * 0.34;
+          const pulse = Math.sin(clock * d.speed + d.phase) > 0 ? 0.92 : 0.42;
+          ctx.globalAlpha = dustW * pulse * 0.28;
           ctx.fillStyle = DUST_COLORS[d.colorIdx];
-          ctx.fillRect(Math.round(d.x), Math.round(d.y), d.size, d.size);
+          ctx.fillRect(Math.round(d.x / 2) * 2, Math.round(d.y / 2) * 2, d.size, d.size);
         }
       }
 
       // -----------------------------------------------------------------------
-      // Layer 3: Kitchen (0.50..0.68) Delicate Rising White Pixel Steam Squares
+      // Layer 3: Act 3 Kitchen Delicate Rising White Pixel Steam Squares
       // -----------------------------------------------------------------------
       if (kitchenW > 0.01) {
         for (let i = 0; i < steamPool.length; i++) {
@@ -313,35 +327,36 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
 
           const progressLife = w.life / w.maxLife;
           w.y += w.vy * dt;
-          w.x += Math.sin(clock * 1.5 + w.phase + progressLife * 3) * 14 * dt;
+          w.x += Math.sin(clock * 1.4 + w.phase + progressLife * 3) * 12 * dt;
 
           const fadeIn = smoothstep(0, 0.25, progressLife);
           const fadeOut = 1 - smoothstep(0.55, 1, progressLife);
 
-          ctx.globalAlpha = kitchenW * fadeIn * fadeOut * 0.34;
+          ctx.globalAlpha = kitchenW * fadeIn * fadeOut * 0.24;
           ctx.fillStyle = '#f4f7fb';
-          ctx.fillRect(Math.round(w.x), Math.round(w.y), w.size, w.size);
+          ctx.fillRect(Math.round(w.x / 2) * 2, Math.round(w.y / 2) * 2, w.size, w.size);
         }
       }
 
       // -----------------------------------------------------------------------
-      // Layer 4: Gaming Room (0.66..0.85) Crimson & Emerald Pixels -> Overdrive
+      // Layer 4: Act 4 Gaming Room Ambient Motes -> Emerald Overdrive Fireflies
       // -----------------------------------------------------------------------
       if (gamingW > 0.01) {
-        const activeCount = Math.round(26 + overdriveBlend * 42);
+        const activeCount = Math.round(16 + overdriveBlend * 36);
 
         for (let i = 0; i < activeCount; i++) {
           const b = gamingPool[i];
-          const isEmerald =
-            overdriveBlend > 0.2 && (overdriveBlend > 0.85 || i / activeCount < overdriveBlend);
+          const isFirefly =
+            overdriveBlend > 0.12 &&
+            (overdriveBlend > 0.85 || i / activeCount < overdriveBlend);
 
-          const targetVy = b.isRain
-            ? b.floatVy * (1 - overdriveBlend) + b.rainVy * overdriveBlend
-            : b.floatVy * (1 + overdriveBlend * 1.1);
+          const targetVy = isFirefly
+            ? Math.sin(clock * 1.3 + b.phase) * 14 + b.rainVy * 0.35
+            : b.floatVy;
 
-          const driftX = b.isRain
-            ? b.vx * (1 - overdriveBlend)
-            : b.vx + Math.sin(clock * 1.6 + b.phase) * (10 + overdriveBlend * 14);
+          const driftX = isFirefly
+            ? b.vx * 0.7 + Math.cos(clock * 1.45 + b.phase) * 18
+            : b.vx * 0.5 + Math.sin(clock * 1.1 + b.phase) * 8;
 
           b.x += driftX * dt;
           b.y += targetVy * dt;
@@ -357,33 +372,23 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
           if (b.x > width + 12) b.x -= width + 24;
 
           const wave = 0.5 + 0.5 * Math.sin(clock * b.twinkleSpeed + b.phase);
-          const twinkle = 0.35 + 0.65 * wave;
-          const px = Math.round(b.x);
-          const py = Math.round(b.y);
+          const steppedBlink = wave > 0.65 ? 1 : wave > 0.25 ? 0.55 : 0.18;
+          const px = Math.round(b.x / 2) * 2;
+          const py = Math.round(b.y / 2) * 2;
 
-          const alpha = gamingW * twinkle * (0.44 + overdriveBlend * 0.48);
-
-          if (isEmerald && b.isRain && overdriveBlend > 0.35) {
-            // Crisp stepped emerald pixel rain droplet + discrete 2px tail pixels
-            ctx.globalAlpha = alpha * 0.28 * overdriveBlend;
-            ctx.fillStyle = '#146641';
-            ctx.fillRect(px, py - 10, 2, 2);
-
-            ctx.globalAlpha = alpha * 0.52 * overdriveBlend;
-            ctx.fillStyle = '#1ee683';
-            ctx.fillRect(px, py - 5, 2, 2);
-
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = wave > 0.82 ? '#f4f7fb' : '#1ee683';
-            ctx.fillRect(px, py, b.size, b.size);
-          } else if (isEmerald) {
-            // Vibrant emerald overdrive square pixel sparkles
+          if (isFirefly) {
+            const alpha = gamingW * steppedBlink * (0.28 + overdriveBlend * 0.54);
+            // Subtle stepped emerald halo pixel behind bright fireflies
+            if (b.isRain && wave > 0.65) {
+              ctx.globalAlpha = alpha * 0.38;
+              ctx.fillStyle = '#146641';
+              ctx.fillRect(px - 2, py - 2, b.size + 4, b.size + 4);
+            }
             ctx.globalAlpha = alpha;
             ctx.fillStyle = wave > 0.86 ? '#f4f7fb' : EMERALD_COLORS[b.emeraldColorIdx];
             ctx.fillRect(px, py, b.size, b.size);
           } else {
-            // Subtle floating crimson (#ff4655) & emerald (#1ee683) square pixels
-            ctx.globalAlpha = alpha;
+            ctx.globalAlpha = gamingW * steppedBlink * 0.32;
             ctx.fillStyle = GAMING_COLORS[b.normalColorIdx];
             ctx.fillRect(px, py, b.size, b.size);
           }
@@ -394,10 +399,37 @@ export const AmbientParticles: FC<AmbientParticlesProps> = ({
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
+    const syncPauseState = () => {
+      const shouldPause = document.hidden || isFullscreenModalOpen();
+      if (shouldPause === paused) return;
+      paused = shouldPause;
+      if (paused) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        ctx.clearRect(0, 0, width, height);
+      } else {
+        lastTime = performance.now();
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(render);
+        }
+      }
+    };
+
+    const modalObserver = new MutationObserver(syncPauseState);
+    modalObserver.observe(viewportRoot, { childList: true });
+    document.addEventListener('visibilitychange', syncPauseState);
+
+    paused = document.hidden || isFullscreenModalOpen();
+    if (!paused) {
+      rafId = window.requestAnimationFrame(render);
+    }
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      modalObserver.disconnect();
+      document.removeEventListener('visibilitychange', syncPauseState);
       window.removeEventListener('resize', handleResize);
     };
   }, []);

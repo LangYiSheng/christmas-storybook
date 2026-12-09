@@ -161,6 +161,7 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
   const lastSoundTimeRef = useRef(0);
   const sizeRef = useRef({ width: 200, height: 180, dpr: 1 });
   const hasDrawnRef = useRef(false);
+  const refrostRafRef = useRef<number | null>(null);
   const onWipeSoundRef = useRef(onWipeSound);
 
   useEffect(() => {
@@ -171,16 +172,81 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
     onWipeSoundRef.current = onWipeSound;
   }, [onWipeSound]);
 
-  const paintFreshFrost = useCallback(() => {
+  const cancelRefrost = useCallback(() => {
+    if (refrostRafRef.current !== null) {
+      window.cancelAnimationFrame(refrostRafRef.current);
+      refrostRafRef.current = null;
+    }
+  }, []);
+
+  const animateRefrost = useCallback(() => {
+    cancelRefrost();
     const frostCanvas = frostCanvasRef.current;
     if (!frostCanvas) return;
     const ctx = frostCanvas.getContext('2d');
     if (!ctx) return;
+
     const { width, height, dpr } = sizeRef.current;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    drawFrostTexture(ctx, width, height);
-  }, []);
+    if (width <= 0 || height <= 0) return;
+
+    // Capture current wiped frost state & pre-render crisp target frost texture offscreen
+    const beforeCanvas = document.createElement('canvas');
+    beforeCanvas.width = frostCanvas.width;
+    beforeCanvas.height = frostCanvas.height;
+    const beforeCtx = beforeCanvas.getContext('2d');
+    if (beforeCtx) {
+      beforeCtx.imageSmoothingEnabled = false;
+      beforeCtx.drawImage(frostCanvas, 0, 0);
+    }
+
+    const targetCanvas = document.createElement('canvas');
+    targetCanvas.width = frostCanvas.width;
+    targetCanvas.height = frostCanvas.height;
+    const targetCtx = targetCanvas.getContext('2d');
+    if (!targetCtx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      drawFrostTexture(ctx, width, height);
+      return;
+    }
+    targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    targetCtx.imageSmoothingEnabled = false;
+    drawFrostTexture(targetCtx, width, height);
+
+    const startTime = performance.now();
+    const duration = 360;
+    const totalSteps = 6;
+
+    const stepFrame = (now: number) => {
+      const raw = Math.min(1, (now - startTime) / duration);
+      const stepped = Math.ceil(raw * totalSteps) / totalSteps;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.clearRect(0, 0, width, height);
+
+      if (stepped >= 1) {
+        ctx.globalAlpha = 1;
+        ctx.drawImage(targetCanvas, 0, 0, width, height);
+        ctx.restore();
+        refrostRafRef.current = null;
+        return;
+      }
+
+      // Cross-crystallize from wiped pane back into crisp 16-bit frost in discrete steps
+      ctx.globalAlpha = 1 - stepped * 0.65;
+      ctx.drawImage(beforeCanvas, 0, 0, width, height);
+      ctx.globalAlpha = stepped;
+      ctx.drawImage(targetCanvas, 0, 0, width, height);
+      ctx.restore();
+
+      refrostRafRef.current = window.requestAnimationFrame(stepFrame);
+    };
+
+    refrostRafRef.current = window.requestAnimationFrame(stepFrame);
+  }, [cancelRefrost]);
 
   // Initialize canvases, resize observer, and crisp 16-bit starry night + square snow behind pane
   useEffect(() => {
@@ -323,9 +389,10 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      cancelRefrost();
       resizeObserver.disconnect();
     };
-  }, []);
+  }, [cancelRefrost]);
 
   // Pixel-snapped square cluster brush (destination-out) for crisp 16-bit retro strokes
   const erasePixelCluster = useCallback((x: number, y: number, force = false) => {
@@ -404,6 +471,7 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     e.stopPropagation();
+    cancelRefrost();
     isDrawingRef.current = true;
     lastGridRef.current = null;
     try {
@@ -465,8 +533,10 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
 
   const handleResetFrost = (e: ReactMouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    isDrawingRef.current = false;
+    lastPointRef.current = null;
     lastGridRef.current = null;
-    paintFreshFrost();
+    animateRefrost();
     hasDrawnRef.current = false;
     setHasDrawn(false);
     onWipeSoundRef.current();
@@ -475,6 +545,7 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
   return (
     <div
       ref={containerRef}
+      className="frost-window-surface"
       data-no-pan="true"
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
@@ -488,6 +559,40 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
         cursor: 'crosshair',
       }}
     >
+      <style>{`
+        .frost-refrost-btn {
+          opacity: 0;
+          pointer-events: none;
+          transform: translateY(3px);
+          background: rgba(7, 9, 13, 0.9);
+          color: #f4f7fb;
+          border: none;
+          border-bottom: 1px solid rgba(244, 247, 251, 0.72);
+          border-radius: 0;
+          outline: none;
+          transition: opacity 0.18s steps(3, end), transform 0.18s steps(3, end), border-bottom-color 0.15s ease, color 0.15s ease;
+        }
+        .frost-window-surface:hover .frost-refrost-btn,
+        .frost-window-surface:focus-within .frost-refrost-btn,
+        .frost-refrost-btn:focus-visible {
+          opacity: 1;
+          pointer-events: auto;
+          transform: translateY(0);
+        }
+        .frost-refrost-btn:hover,
+        .frost-refrost-btn:focus-visible {
+          color: #ffffff;
+          border-bottom-color: #f23f50;
+        }
+        @media (hover: none) {
+          .frost-refrost-btn {
+            opacity: 0.9;
+            pointer-events: auto;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
+
       {/* Underlying crisp 16-bit starry night + square pixel snowfall */}
       <canvas
         ref={bgCanvasRef}
@@ -542,10 +647,10 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
             fontWeight: 700,
             letterSpacing: '0.12em',
             color: '#f4f7fb',
-            background: 'rgba(7, 9, 13, 0.52)',
-            border: '1px solid rgba(244, 247, 251, 0.5)',
+            background: 'rgba(7, 9, 13, 0.56)',
+            borderBottom: '1px solid rgba(244, 247, 251, 0.65)',
             borderRadius: 0,
-            padding: '3px 8px',
+            padding: '2px 7px',
             textShadow: '1px 1px 0 #07090d',
             whiteSpace: 'nowrap',
           }}
@@ -554,32 +659,33 @@ export const FrostedWindowCanvas: FC<FrostedWindowCanvasProps> = ({ onWipeSound 
         </span>
       </div>
 
-      {/* Tiny sharp frameless pixel re-frost button once wiped */}
+      {/* Sleek hover-only frameless re-frost control (black + thin white/crimson underline, zero card box) */}
       {hasDrawn && (
         <button
           type="button"
+          className="frost-refrost-btn"
+          data-no-pan="true"
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
           onClick={handleResetFrost}
+          aria-label="重新结霜以便再次画画"
           style={{
             position: 'absolute',
-            right: '6px',
-            bottom: '6px',
+            right: '5px',
+            bottom: '5px',
             zIndex: 5,
-            background: '#07090d',
-            color: '#f4f7fb',
-            border: '1px solid #f4f7fb',
-            borderRadius: 0,
             fontSize: '10px',
+            fontWeight: 600,
             padding: '2px 6px',
-            lineHeight: 1.2,
-            letterSpacing: '0.06em',
+            lineHeight: 1.25,
+            letterSpacing: '0.08em',
             fontFamily: 'var(--font-serif)',
+            whiteSpace: 'nowrap',
             cursor: 'pointer',
           }}
         >
-          重起雾
+          ❄ 重结薄霜
         </button>
       )}
     </div>

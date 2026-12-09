@@ -50,8 +50,19 @@ function wrapCanvasText(
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i];
     if (ch === '\n') {
-      if (current) lines.push(current);
-      current = '';
+      if (current) {
+        lines.push(current);
+        current = '';
+        if (lines.length === maxLines) {
+          const remaining = chars.slice(i + 1).join('').trim();
+          if (remaining.length > 0) {
+            const last = lines[maxLines - 1];
+            lines[maxLines - 1] =
+              last.length > 1 ? `${last.slice(0, last.length - 1)}…` : `${last}…`;
+          }
+          return lines;
+        }
+      }
       continue;
     }
     const next = current + ch;
@@ -95,6 +106,36 @@ function truncateText(
     out += ch;
   }
   return `${out}…`;
+}
+
+function fitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  family: string,
+  maxPx: number,
+  minPx: number,
+  maxWidth: number
+): number {
+  let size = maxPx;
+  while (size > minPx) {
+    ctx.font = `700 ${size}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 1;
+  }
+  ctx.font = `700 ${size}px ${family}`;
+  return size;
+}
+
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('PNG blob encoding failed'));
+      }
+    }, 'image/png');
+  });
 }
 
 /**
@@ -480,12 +521,13 @@ function drawNoirPosterCanvas(
 
   ctx.fillStyle = '#909cb0';
   ctx.font = '700 11px "Silkscreen", "Courier New", monospace';
-  ctx.fillText('SNOW CABIN ARCHIVE · NOIR CHRISTMAS EDITION', CANVAS_W / 2, 58);
+  ctx.fillText('SNOW CABIN ARCHIVE · NOIR CHRISTMAS EDITION', CANVAS_W / 2, 58, 696);
 
-  // Bold Snow-White Headline: MERRY CHRISTMAS // 2026
+  // Bold Snow-White Headline: MERRY CHRISTMAS // 2026 (auto-fitted so Silkscreen never clips border)
   ctx.fillStyle = '#f4f7fb';
-  ctx.font = '700 32px "Silkscreen", "Courier New", monospace';
-  ctx.fillText('MERRY CHRISTMAS // 2026', CANVAS_W / 2, 100);
+  const headlineText = 'MERRY CHRISTMAS // 2026';
+  fitFontSize(ctx, headlineText, '"Silkscreen", "Courier New", monospace', 30, 20, 692);
+  ctx.fillText(headlineText, CANVAS_W / 2, 100, 696);
 
   // Sharp hairline rule with emerald center pip
   ctx.fillStyle = 'rgba(244, 247, 251, 0.22)';
@@ -498,8 +540,8 @@ function drawNoirPosterCanvas(
   // Crimson recipient ribbon
   const recipientRaw = `TO · ${letter.nickname || letter.name}`;
   ctx.font = '700 16px "Noto Serif SC", Georgia, serif';
-  const recipientLabel = truncateText(ctx, recipientRaw, 470);
-  const ribBadgeW = Math.min(520, Math.max(240, ctx.measureText(recipientLabel).width + 52));
+  const recipientLabel = truncateText(ctx, recipientRaw, 460);
+  const ribBadgeW = Math.min(520, Math.max(240, ctx.measureText(recipientLabel).width + 56));
   const ribBadgeX = Math.round((CANVAS_W - ribBadgeW) / 2);
   const ribBadgeY = 146;
   const ribBadgeH = 38;
@@ -520,7 +562,7 @@ function drawNoirPosterCanvas(
   ctx.fillRect(ribBadgeX + ribBadgeW - 16, ribBadgeY + 16, 6, 6);
 
   ctx.fillStyle = '#f4f7fb';
-  ctx.fillText(recipientLabel, CANVAS_W / 2, ribBadgeY + ribBadgeH / 2 + 1);
+  ctx.fillText(recipientLabel, CANVAS_W / 2, ribBadgeY + ribBadgeH / 2 + 1, ribBadgeW - 44);
 
   // ===== 4. MAIN TWO-COLUMN EDITORIAL SPLIT (y = 208 .. 646) =====
   const splitTop = 208;
@@ -699,13 +741,14 @@ function drawNoirPosterCanvas(
 
     ctx.font = '700 14.5px "Noto Serif SC", Georgia, serif';
     ctx.fillStyle = unlocked ? '#f4f7fb' : '#465066';
-    ctx.fillText(orn.name, rightX + 62, ry + rowH / 2 + 1);
+    const ornLabel = truncateText(ctx, orn.name, rightW - 62 - 104);
+    ctx.fillText(ornLabel, rightX + 62, ry + rowH / 2 + 1, rightW - 62 - 102);
 
     // Right status indicator
     ctx.textAlign = 'right';
     ctx.font = '700 10.5px "Silkscreen", "Courier New", monospace';
     ctx.fillStyle = unlocked ? '#1ee683' : '#465066';
-    ctx.fillText(unlocked ? 'UNLOCKED' : 'LOCKED', rightX + rightW, ry + rowH / 2 + 1);
+    ctx.fillText(unlocked ? 'UNLOCKED' : 'LOCKED', rightX + rightW, ry + rowH / 2 + 1, 96);
   });
 
   // ===== 5. SCOREBOARD STRIP ON #10141c (y = 668 .. 802) =====
@@ -713,12 +756,12 @@ function drawNoirPosterCanvas(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#909cb0';
   ctx.font = '700 11px "Silkscreen", "Courier New", monospace';
-  ctx.fillText('ARCADE SCOREBOARD // 冬夜街机战绩', 46, scoreHeaderY);
+  ctx.fillText('ARCADE SCOREBOARD // 冬夜街机战绩', 46, scoreHeaderY, 408);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f4f7fb';
   ctx.font = '700 11px "Silkscreen", "Courier New", monospace';
-  ctx.fillText(`FIREWORKS LAUNCHED · ${state.fireworksLaunched}`, 754, scoreHeaderY);
+  ctx.fillText(`FIREWORKS LAUNCHED · ${state.fireworksLaunched}`, 754, scoreHeaderY, 280);
 
   const stripX = 46;
   const stripY = 698;
@@ -755,25 +798,25 @@ function drawNoirPosterCanvas(
     ctx.textAlign = 'center';
     ctx.fillStyle = '#909cb0';
     ctx.font = '700 13px "Noto Serif SC", Georgia, serif';
-    ctx.fillText(item.label, cx + colW / 2, stripY + 34);
+    ctx.fillText(item.label, cx + colW / 2, stripY + 34, colW - 20);
 
     // Crisp white monospace score
     if (item.score > 0) {
       ctx.fillStyle = '#f4f7fb';
       ctx.font = '700 28px "Silkscreen", "Courier New", monospace';
-      ctx.fillText(String(item.score), cx + colW / 2, stripY + 70);
+      ctx.fillText(String(item.score), cx + colW / 2, stripY + 70, colW - 24);
 
       ctx.fillStyle = item.accent === '#146641' ? '#1ee683' : item.accent;
       ctx.font = '700 10px "Silkscreen", "Courier New", monospace';
-      ctx.fillText('BEST PTS', cx + colW / 2, stripY + 92);
+      ctx.fillText('BEST PTS', cx + colW / 2, stripY + 92, colW - 20);
     } else {
       ctx.fillStyle = '#465066';
       ctx.font = '700 22px "Silkscreen", "Courier New", monospace';
-      ctx.fillText('--', cx + colW / 2, stripY + 69);
+      ctx.fillText('--', cx + colW / 2, stripY + 69, colW - 24);
 
       ctx.fillStyle = '#465066';
       ctx.font = '700 10px "Silkscreen", "Courier New", monospace';
-      ctx.fillText('UNPLAYED', cx + colW / 2, stripY + 92);
+      ctx.fillText('UNPLAYED', cx + colW / 2, stripY + 92, colW - 20);
     }
   });
 
@@ -799,35 +842,47 @@ function drawNoirPosterCanvas(
   const wishLines = wrapCanvasText(ctx, `“${letter.finaleWish}”`, footW - 72, 2);
   const wishStartY = wishLines.length === 1 ? footY + 62 : footY + 48;
   wishLines.forEach((line, idx) => {
-    ctx.fillText(line, CANVAS_W / 2, wishStartY + idx * 32);
+    ctx.fillText(line, CANVAS_W / 2, wishStartY + idx * 32, footW - 64);
   });
 
   // Ink hairline inside paper footer
   ctx.fillStyle = 'rgba(7, 9, 13, 0.16)';
   ctx.fillRect(footX + 26, footY + 114, footW - 52, 1);
 
-  // Signature on left
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#07090d';
-  ctx.font = '700 14px "Noto Serif SC", Georgia, serif';
-  const sigText = truncateText(ctx, `—— ${letter.signature}`, 440);
-  ctx.fillText(sigText, footX + 26, footY + 142);
-
-  // Sharp Crimson Stamp: DEC 25 · 2026
-  const stampW = 166;
+  // Sharp Crimson Stamp: DEC 25 · 2026 (generous padding so pixel font never clips border)
+  const stampW = 184;
   const stampH = 30;
   const stampX = footX + footW - stampW - 26;
   const stampY = footY + 127;
+
+  // Signature on left (computed dynamically against stampX to guarantee zero collision)
+  const sigMaxW = Math.max(180, stampX - (footX + 26) - 18);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#07090d';
+  ctx.font = '700 14px "Noto Serif SC", Georgia, serif';
+  const sigText = truncateText(ctx, `—— ${letter.signature}`, sigMaxW);
+  ctx.fillText(sigText, footX + 26, footY + 142, sigMaxW);
+
   ctx.strokeStyle = '#d62839';
   ctx.lineWidth = 2;
   ctx.strokeRect(stampX + 1, stampY + 1, stampW - 2, stampH - 2);
   ctx.fillStyle = '#d62839';
-  ctx.fillRect(stampX + 8, stampY + 12, 6, 6);
+  ctx.fillRect(stampX + 10, stampY + 12, 6, 6);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#d62839';
   ctx.font = '700 12px "Silkscreen", "Courier New", monospace';
-  ctx.fillText('DEC 25 · 2026', stampX + stampW / 2 + 4, stampY + stampH / 2 + 1);
+  ctx.fillText(
+    'DEC 25 · 2026',
+    stampX + 22 + (stampW - 30) / 2,
+    stampY + stampH / 2 + 1,
+    stampW - 32
+  );
+}
+
+interface PosterStatusNote {
+  tone: 'emerald' | 'crimson';
+  text: string;
 }
 
 export const PosterCardModal: FC<PosterCardModalProps> = ({
@@ -839,7 +894,8 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const snowmanImgRef = useRef<HTMLImageElement | null>(null);
-  const [downloadNote, setDownloadNote] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState<PosterStatusNote | null>(null);
+  const [copying, setCopying] = useState(false);
 
   const renderPoster = useCallback(() => {
     const canvas = canvasRef.current;
@@ -880,10 +936,10 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
   }, [renderPoster]);
 
   useEffect(() => {
-    if (!downloadNote) return;
-    const timer = window.setTimeout(() => setDownloadNote(null), 3400);
+    if (!statusNote) return;
+    const timer = window.setTimeout(() => setStatusNote(null), 3800);
     return () => window.clearTimeout(timer);
-  }, [downloadNote]);
+  }, [statusNote]);
 
   const handleDownloadPng = () => {
     const canvas = canvasRef.current;
@@ -897,9 +953,53 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      setDownloadNote('已导出 800×1040 高清 PNG 明信片 (christmas_memory_card.png)');
+      setStatusNote({
+        tone: 'emerald',
+        text: '已导出 800×1040 高清 PNG 明信片 (christmas_memory_card.png)',
+      });
     } catch {
-      setDownloadNote('浏览器拦截了自动下载，请右键左侧海报选择图片另存为 PNG');
+      setStatusNote({
+        tone: 'crimson',
+        text: '浏览器拦截了自动下载，请右键左侧海报选择图片另存为 PNG',
+      });
+    }
+  };
+
+  const handleCopyImage = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || copying) return;
+
+    const supportsImageClipboard =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.clipboard?.write === 'function' &&
+      typeof ClipboardItem !== 'undefined';
+
+    if (!supportsImageClipboard) {
+      playSfx('ui_click');
+      setStatusNote({
+        tone: 'crimson',
+        text: '当前浏览器不支持一键复制图片（需 HTTPS 或现代桌面浏览器），请点击「下载高清明信片 (PNG)」或右键/长按海报保存。',
+      });
+      return;
+    }
+
+    setCopying(true);
+    try {
+      const blob = await canvasToPngBlob(canvas);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      playSfx('globe_chime');
+      setStatusNote({
+        tone: 'emerald',
+        text: '已复制 800×1040 高清海报图片到剪贴板，可直接粘贴发给好友！',
+      });
+    } catch {
+      playSfx('ui_click');
+      setStatusNote({
+        tone: 'crimson',
+        text: '浏览器拦截了图片剪贴板写入权限，请点击「下载高清明信片 (PNG)」或右键/长按左侧海报另存为图片。',
+      });
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -910,7 +1010,7 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
   return (
     <FullscreenShell
       title="圣诞雪夜纪念明信片"
-      subtitle="实时生成 800×1040 高清黑白红绿圣诞海报，一键导出 PNG"
+      subtitle="实时生成 800×1040 高清黑白红绿圣诞海报，支持下载或一键复制图片"
       accent="red"
       onClose={onClose}
     >
@@ -921,31 +1021,80 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
           width: 100%;
           background: #07090d;
           display: flex;
+          flex-direction: column;
           align-items: center;
-          justify-content: center;
-          padding: clamp(24px, 4.5vh, 48px) clamp(20px, 4vw, 48px);
+          justify-content: flex-start;
+          padding: clamp(20px, 4vh, 44px) clamp(16px, 4vw, 48px);
         }
         .poster-fs-grid {
           width: 100%;
           max-width: 1140px;
+          margin: auto 0;
           display: grid;
           grid-template-columns: minmax(0, 1.05fr) 1px minmax(0, 0.95fr);
-          gap: 0 48px;
+          gap: 0 clamp(24px, 4vw, 48px);
           align-items: center;
+        }
+        .poster-canvas-wrap {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          width: 100%;
+          min-width: 0;
+        }
+        .poster-canvas {
+          width: min(460px, 100%, calc((100dvh - 140px) * 800 / 1040));
+          height: auto;
+          aspect-ratio: 800 / 1040;
+          display: block;
+          border-radius: 0;
+          border: 1px solid rgba(244, 247, 251, 0.24);
+          box-shadow: 0 28px 72px rgba(0, 0, 0, 0.82);
+          background: #07090d;
         }
         .poster-fs-divider {
           width: 1px;
           align-self: stretch;
           background: rgba(244, 247, 251, 0.14);
         }
+        .poster-primary-actions {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .poster-action-btn {
+          width: 100%;
+          padding: 13px 14px;
+          font-size: 14px;
+          white-space: nowrap;
+        }
+        .poster-meta-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 13px 0;
+          border-bottom: 1px solid rgba(244, 247, 251, 0.14);
+        }
         @media (max-width: 900px) {
           .poster-fs-grid {
             grid-template-columns: minmax(0, 1fr);
-            gap: 32px 0;
+            gap: 28px 0;
+          }
+          .poster-canvas {
+            width: min(420px, 100%);
           }
           .poster-fs-divider {
             width: 100%;
             height: 1px;
+          }
+        }
+        @media (max-width: 520px) {
+          .poster-primary-actions {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          .poster-action-btn {
+            white-space: normal;
           }
         }
       `}</style>
@@ -953,29 +1102,12 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
       <div className="poster-fs-stage">
         <div className="poster-fs-grid">
           {/* LEFT COLUMN: Crisp Live 800x1040 Canvas Preview */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 12,
-            }}
-          >
+          <div className="poster-canvas-wrap">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              style={{
-                width: 'min(460px, 100%)',
-                maxHeight: 'calc(100vh - 136px)',
-                height: 'auto',
-                aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                display: 'block',
-                borderRadius: 0,
-                border: '1px solid rgba(244, 247, 251, 0.24)',
-                boxShadow: '0 28px 72px rgba(0, 0, 0, 0.82)',
-                background: '#07090d',
-              }}
+              className="poster-canvas"
             />
           </div>
 
@@ -983,7 +1115,7 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
           <div className="poster-fs-divider" aria-hidden="true" />
 
           {/* RIGHT COLUMN: Frameless Noir Editorial Summary & Actions */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minWidth: 0 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div
                 style={{
@@ -1051,23 +1183,14 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
                   color: '#f23f50',
                 },
               ].map((row) => (
-                <div
-                  key={row.label}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 14,
-                    padding: '13px 0',
-                    borderBottom: '1px solid rgba(244, 247, 251, 0.14)',
-                  }}
-                >
+                <div key={row.label} className="poster-meta-row">
                   <span
                     style={{
                       fontFamily: 'var(--font-pixel)',
                       fontSize: 10.5,
                       letterSpacing: '0.12em',
                       color: '#909cb0',
+                      flexShrink: 0,
                     }}
                   >
                     {row.label}
@@ -1079,6 +1202,9 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
                       fontWeight: 700,
                       color: row.color,
                       letterSpacing: '0.04em',
+                      textAlign: 'right',
+                      minWidth: 0,
+                      overflowWrap: 'anywhere',
                     }}
                   >
                     {row.value}
@@ -1087,16 +1213,30 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
               ))}
             </div>
 
-            {/* Primary Actions */}
+            {/* Primary Actions: Download PNG + Copy Poster Image side-by-side */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <button
-                type="button"
-                className="px-btn crimson"
-                onClick={handleDownloadPng}
-                style={{ width: '100%', padding: '13px 22px', fontSize: 15 }}
-              >
-                下载高清明信片 (PNG)
-              </button>
+              <div className="poster-primary-actions">
+                <button
+                  type="button"
+                  className="px-btn crimson poster-action-btn"
+                  onClick={handleDownloadPng}
+                >
+                  下载高清明信片 (PNG)
+                </button>
+
+                <button
+                  type="button"
+                  className="px-btn emerald poster-action-btn"
+                  onClick={() => void handleCopyImage()}
+                  disabled={copying}
+                  style={{
+                    opacity: copying ? 0.65 : 1,
+                    cursor: copying ? 'wait' : 'pointer',
+                  }}
+                >
+                  {copying ? '复制中…' : '复制海报图片'}
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -1111,20 +1251,20 @@ export const PosterCardModal: FC<PosterCardModalProps> = ({
               </button>
             </div>
 
-            {/* Emerald Export Confirmation */}
-            {downloadNote && (
+            {/* Export / Clipboard Feedback */}
+            {statusNote && (
               <div
                 role="status"
                 style={{
-                  borderLeft: '3px solid #1ee683',
+                  borderLeft: `3px solid ${statusNote.tone === 'emerald' ? '#1ee683' : '#d62839'}`,
                   paddingLeft: 12,
-                  color: '#1ee683',
+                  color: statusNote.tone === 'emerald' ? '#1ee683' : '#f23f50',
                   fontSize: 13,
                   fontWeight: 700,
                   lineHeight: 1.6,
                 }}
               >
-                {downloadNote}
+                {statusNote.text}
               </div>
             )}
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { FC } from 'react';
+import type { CSSProperties, FC } from 'react';
 import type { SfxName } from '../../audio/spatialAudio';
 import { DEFAULT_SNOWMAN_OUTFIT } from '../../data/friends';
 import type {
@@ -27,6 +27,89 @@ interface OptionItem<T extends string> {
   swatch?: [string, string];
   tone?: 'crimson' | 'emerald';
 }
+
+interface SnowmanPreset {
+  id: string;
+  label: string;
+  swatch: [string, string];
+  tone: 'crimson' | 'emerald';
+  outfit: SnowmanOutfit;
+}
+
+const OUTFIT_PRESETS: readonly SnowmanPreset[] = [
+  {
+    id: 'classic_xmas',
+    label: '经典红白圣诞',
+    swatch: ['#d62839', '#f4f7fb'],
+    tone: 'crimson',
+    outfit: {
+      hat: 'santa',
+      scarf: 'red_stripe',
+      eyes: 'happy',
+      nose: 'carrot',
+      arms: 'mittens',
+      accessory: 'bowtie',
+    },
+  },
+  {
+    id: 'winter_headset',
+    label: '冬夜潮人耳机',
+    swatch: ['#f23f50', '#1ee683'],
+    tone: 'crimson',
+    outfit: {
+      hat: 'none',
+      scarf: 'valorant_pink',
+      eyes: 'sunglasses',
+      nose: 'chili',
+      arms: 'mittens',
+      accessory: 'headset',
+    },
+  },
+  {
+    id: 'emerald_king',
+    label: '星光翡翠雪王',
+    swatch: ['#1ee683', '#146641'],
+    tone: 'emerald',
+    outfit: {
+      hat: 'crown',
+      scarf: 'emerald_dragon',
+      eyes: 'starry',
+      nose: 'pinecone',
+      arms: 'wand',
+      accessory: 'medal',
+    },
+  },
+];
+
+interface SparkleParticleSpec {
+  id: number;
+  left: number;
+  top: number;
+  tx: number;
+  ty: number;
+  color: '#f4f7fb' | '#1ee683' | '#f23f50' | '#d62839';
+  shape: 'cross' | 'pixel';
+  size: number;
+  delayMs: number;
+  presetOnly?: boolean;
+}
+
+const SPARKLE_BURST_SPECS: readonly SparkleParticleSpec[] = [
+  { id: 1, left: 18, top: 14, tx: -34, ty: -28, color: '#f4f7fb', shape: 'cross', size: 14, delayMs: 0 },
+  { id: 2, left: 50, top: 5, tx: 0, ty: -38, color: '#1ee683', shape: 'cross', size: 15, delayMs: 20 },
+  { id: 3, left: 82, top: 14, tx: 34, ty: -28, color: '#f23f50', shape: 'cross', size: 14, delayMs: 10 },
+  { id: 4, left: 10, top: 32, tx: -42, ty: -10, color: '#1ee683', shape: 'pixel', size: 6, delayMs: 30 },
+  { id: 5, left: 90, top: 32, tx: 42, ty: -10, color: '#f4f7fb', shape: 'pixel', size: 6, delayMs: 25 },
+  { id: 6, left: 8, top: 52, tx: -46, ty: 4, color: '#f23f50', shape: 'cross', size: 12, delayMs: 15 },
+  { id: 7, left: 92, top: 52, tx: 46, ty: 4, color: '#1ee683', shape: 'cross', size: 12, delayMs: 35 },
+  { id: 8, left: 15, top: 74, tx: -34, ty: 22, color: '#f4f7fb', shape: 'pixel', size: 6, delayMs: 20 },
+  { id: 9, left: 85, top: 74, tx: 34, ty: 22, color: '#d62839', shape: 'pixel', size: 6, delayMs: 40 },
+  { id: 10, left: 32, top: 18, tx: -22, ty: -34, color: '#d62839', shape: 'pixel', size: 5, delayMs: 10 },
+  { id: 11, left: 68, top: 18, tx: 22, ty: -34, color: '#1ee683', shape: 'pixel', size: 5, delayMs: 30 },
+  { id: 12, left: 22, top: 44, tx: -38, ty: -4, color: '#f4f7fb', shape: 'cross', size: 11, delayMs: 45, presetOnly: true },
+  { id: 13, left: 78, top: 44, tx: 38, ty: -4, color: '#f23f50', shape: 'cross', size: 11, delayMs: 45, presetOnly: true },
+  { id: 14, left: 50, top: 82, tx: 0, ty: 26, color: '#1ee683', shape: 'cross', size: 12, delayMs: 50, presetOnly: true },
+];
 
 const HAT_OPTIONS: readonly OptionItem<SnowmanHat>[] = [
   { value: 'none', label: '无' },
@@ -161,10 +244,11 @@ function getOutfitEditorialCaption(outfit: SnowmanOutfit): {
     };
   }
   if (outfit.hat === 'crown' && outfit.arms === 'wand') {
+    const isEmeraldRoyal = outfit.scarf === 'emerald_dragon' || outfit.accessory === 'medal';
     return {
-      text: '冬夜星光圣诞雪王',
-      code: 'ROYAL // WINTER',
-      dot: 'crimson',
+      text: isEmeraldRoyal ? '星光翡翠圣诞雪王' : '冬夜星光圣诞雪王',
+      code: isEmeraldRoyal ? 'EMERALD // ROYAL' : 'ROYAL // WINTER',
+      dot: isEmeraldRoyal ? 'emerald' : 'crimson',
     };
   }
   if (outfit.eyes === 'sunglasses' && outfit.accessory === 'medal') {
@@ -239,6 +323,7 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<SnowmanOutfit>(() => ({ ...outfit }));
   const [popTick, setPopTick] = useState(0);
+  const [burstKind, setBurstKind] = useState<'part' | 'preset'>('part');
 
   const caption = useMemo(() => getOutfitEditorialCaption(draft), [draft]);
   const hasUnsavedChanges = useMemo(() => !isSameOutfit(draft, outfit), [draft, outfit]);
@@ -248,8 +333,16 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
       if (prev[key] === value) return prev;
       return { ...prev, [key]: value };
     });
+    setBurstKind('part');
     setPopTick((t) => t + 1);
     playSfx('ui_click');
+  };
+
+  const handleApplyPreset = (preset: SnowmanPreset) => {
+    setDraft({ ...preset.outfit });
+    setBurstKind('preset');
+    setPopTick((t) => t + 1);
+    playSfx('globe_chime');
   };
 
   const handleRandomize = () => {
@@ -267,12 +360,14 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
       attempts += 1;
     } while (isSameOutfit(next, draft) && attempts < 6);
     setDraft(next);
+    setBurstKind('preset');
     setPopTick((t) => t + 1);
     playSfx('ui_click');
   };
 
   const handleReset = () => {
     setDraft({ ...DEFAULT_SNOWMAN_OUTFIT });
+    setBurstKind('part');
     setPopTick((t) => t + 1);
     playSfx('ui_click');
   };
@@ -351,9 +446,6 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
 
   const rightSlot = (
     <div className="sm-top-actions">
-      <button type="button" className="px-btn ghost sm-top-btn" onClick={handleRandomize}>
-        随机整活
-      </button>
       <button type="button" className="px-btn ghost sm-top-btn" onClick={handleReset}>
         恢复默认
       </button>
@@ -648,6 +740,62 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
           flex-shrink: 0;
           display: inline-block;
         }
+        .sm-preset-bar {
+          padding: 14px 28px 15px;
+          border-bottom: 1px solid rgba(244, 247, 251, 0.22);
+          background: #10141c;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          flex: none;
+        }
+        .sm-preset-hint {
+          font-family: var(--font-pixel);
+          font-size: 10px;
+          letter-spacing: 0.12em;
+          color: #909cb0;
+        }
+        .sm-preset-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+        }
+        .sm-preset-sep {
+          width: 1px;
+          height: 22px;
+          background: rgba(244, 247, 251, 0.18);
+          margin: 0 2px;
+          flex-shrink: 0;
+        }
+        .sm-shuffle-btn {
+          border-color: rgba(244, 247, 251, 0.44);
+          color: #f4f7fb;
+          margin-left: auto;
+        }
+        .sm-shuffle-btn:hover {
+          border-color: #1ee683;
+          background: rgba(30, 230, 131, 0.14);
+          color: #1ee683;
+        }
+
+        /* Crisp 16-bit Pixel Sparkle Burst around Snowman Preview */
+        .sm-sparkle-layer {
+          position: absolute;
+          inset: -14px;
+          z-index: 6;
+          pointer-events: none;
+        }
+        .sm-sparkle {
+          position: absolute;
+          transform: translate(-50%, -50%);
+          animation: smPixelSparkle 0.46s steps(6, end) forwards;
+          will-change: transform, opacity;
+        }
+        .sm-sparkle-pixel {
+          display: block;
+          box-shadow: 0 0 0 1px #07090d;
+        }
 
         @keyframes smSnowFall {
           0% {
@@ -669,6 +817,28 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
           50% { transform: scale(1.03) translateY(-3px); }
           100% { transform: scale(1) translateY(0); }
         }
+        @keyframes smPixelSparkle {
+          0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(0.5);
+          }
+          22% {
+            opacity: 1;
+            transform: translate(-50%, -50%)
+              translate3d(calc(var(--tx) * 0.35), calc(var(--ty) * 0.35), 0)
+              scale(1.15);
+          }
+          68% {
+            opacity: 0.95;
+            transform: translate(-50%, -50%)
+              translate3d(calc(var(--tx) * 0.85), calc(var(--ty) * 0.85), 0)
+              scale(1);
+          }
+          100% {
+            opacity: 0;
+            transform: translate(-50%, -50%) translate3d(var(--tx), var(--ty), 0) scale(0.4);
+          }
+        }
 
         @media (max-width: 900px) {
           .sm-fullscreen {
@@ -686,8 +856,15 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
             border-top: 1px solid rgba(244, 247, 251, 0.14);
             overflow-y: visible;
           }
+          .sm-preset-bar,
           .sm-row {
             padding: 14px 18px;
+          }
+          .sm-preset-sep {
+            display: none;
+          }
+          .sm-shuffle-btn {
+            margin-left: 0;
           }
           .sm-top-btn {
             padding: 5px 10px;
@@ -822,6 +999,50 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
           {/* Hero Snowman + Minimal Frameless Editorial Caption */}
           <div className="sm-stage-hero">
             <div className="sm-snowman-anchor">
+              {popTick > 0 && (
+                <div key={`sparkle-${popTick}`} className="sm-sparkle-layer" aria-hidden="true">
+                  {SPARKLE_BURST_SPECS.filter(
+                    (spark) => burstKind === 'preset' || !spark.presetOnly
+                  ).map((spark) => {
+                    const sparkStyle = {
+                      left: `${spark.left}%`,
+                      top: `${spark.top}%`,
+                      animationDelay: `${spark.delayMs}ms`,
+                      '--tx': `${spark.tx}px`,
+                      '--ty': `${spark.ty}px`,
+                    } as CSSProperties;
+
+                    return (
+                      <span key={spark.id} className="sm-sparkle" style={sparkStyle}>
+                        {spark.shape === 'cross' ? (
+                          <svg
+                            width={spark.size}
+                            height={spark.size}
+                            viewBox="0 0 5 5"
+                            className="pixel-art"
+                            shapeRendering="crispEdges"
+                            style={{ display: 'block' }}
+                          >
+                            <rect x="2" y="0" width="1" height="5" fill={spark.color} />
+                            <rect x="0" y="2" width="5" height="1" fill={spark.color} />
+                            <rect x="2" y="2" width="1" height="1" fill="#f4f7fb" />
+                          </svg>
+                        ) : (
+                          <span
+                            className="sm-sparkle-pixel"
+                            style={{
+                              width: spark.size,
+                              height: spark.size,
+                              background: spark.color,
+                            }}
+                          />
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
               <div key={popTick} className="sm-snowman-pop">
                 <PixelSnowman outfit={draft} size={290} />
               </div>
@@ -850,6 +1071,59 @@ export const SnowmanStudioModal: FC<SnowmanStudioModalProps> = ({
 
         {/* Right 48% Editorial Controls Column */}
         <div className="sm-controls" aria-label="雪人装扮选项">
+          {/* Sleek Hairline Row: 3 Universal One-Click Presets + Randomize */}
+          <section className="sm-preset-bar" aria-label="一键套装预设">
+            <div className="sm-row-head">
+              <div className="sm-row-label">
+                <span className="sm-row-idx">00</span>
+                <span className="sm-row-title">一键套装</span>
+              </div>
+              <span className="sm-preset-hint">PRESETS // ONE-CLICK</span>
+            </div>
+            <div className="sm-preset-row">
+              {OUTFIT_PRESETS.map((preset) => {
+                const active = isSameOutfit(draft, preset.outfit);
+                const isEmerald = preset.tone === 'emerald';
+                const activeClass = active
+                  ? isEmerald
+                    ? ' active-emerald'
+                    : ' active-crimson'
+                  : '';
+
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`sm-toggle${activeClass}`}
+                    aria-pressed={active}
+                    onClick={() => handleApplyPreset(preset)}
+                  >
+                    <span
+                      className="sm-swatch"
+                      aria-hidden="true"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatch[0]} 0%, ${preset.swatch[0]} 52%, ${preset.swatch[1]} 52%, ${preset.swatch[1]} 100%)`,
+                        borderColor:
+                          active && isEmerald ? '#07090d' : 'rgba(244, 247, 251, 0.55)',
+                      }}
+                    />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+
+              <span className="sm-preset-sep" aria-hidden="true" />
+
+              <button
+                type="button"
+                className="sm-toggle sm-shuffle-btn"
+                onClick={handleRandomize}
+              >
+                随机整活
+              </button>
+            </div>
+          </section>
+
           {renderCategoryRow('01', 'hat', '帽子', HAT_OPTIONS)}
           {renderCategoryRow('02', 'scarf', '围巾', SCARF_OPTIONS)}
           {renderCategoryRow('03', 'eyes', '眼睛', EYES_OPTIONS)}
