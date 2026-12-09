@@ -95,15 +95,15 @@ function getSquadRank(score: number): {
 } {
   if (score >= 320) {
     return {
-      title: '绿龙 DONK 附体 · 圣诞枪神',
-      tag: 'RANK S+ // TEAM SPIRIT OVERDRIVE',
+      title: '圣诞枪神 · 满级拉枪王',
+      tag: 'RANK S+ // CHRISTMAS ACE',
       color: '#1ee683',
       lineColor: '#1ee683',
     };
   }
   if (score >= 220) {
     return {
-      title: '瓦学弟赋能战神 · 刀剑笑认证',
+      title: '冬夜赋能战神 · 丝滑秒杀',
       tag: 'RANK S // RADIANT SHARP',
       color: '#f23f50',
       lineColor: '#d62839',
@@ -118,7 +118,7 @@ function getSquadRank(score: number): {
     };
   }
   return {
-    title: '人体描边大师（发挥很一般）',
+    title: '人体描边大师 · 再来一把热身',
     tag: 'RANK C // WARMUP NEEDED',
     color: '#909cb0',
     lineColor: 'rgba(144, 156, 176, 0.5)',
@@ -467,7 +467,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         target.kind === 'diamond'
           ? 'HEADSHOT'
           : target.kind === 'emerald'
-            ? 'SPIRIT TAP'
+            ? 'EMERALD TAP'
             : mult > 1
               ? `COMBO x${mult}`
               : undefined;
@@ -541,7 +541,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
 
       c.save();
 
-      // Team Spirit emerald pixel afterimage trail
+      // Festive emerald pixel afterimage trail
       if (t.kind === 'emerald' && t.trail.length > 1) {
         for (let i = 0; i < t.trail.length; i++) {
           const pt = t.trail[i];
@@ -600,13 +600,13 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         drawPixelDisc(c, 0, 0, r, 3, '#146641');
         drawPixelDisc(c, 0, 0, r - 4, 3, '#1ee683');
 
-        // Crisp pixel dragon-eye emblem inside
+        // Crisp festive pixel crosshair star core inside
         c.fillStyle = '#07090d';
-        c.fillRect(-7, -3, 14, 6);
+        c.fillRect(-6, -2, 12, 4);
+        c.fillRect(-2, -6, 4, 12);
         c.fillStyle = '#f4f7fb';
-        c.fillRect(-2, -5, 4, 10);
-        c.fillStyle = '#07090d';
-        c.fillRect(-1, -3, 2, 6);
+        c.fillRect(-4, -1, 8, 2);
+        c.fillRect(-1, -4, 2, 8);
 
         // Top-left white pixel gleam
         c.fillStyle = '#f4f7fb';
@@ -1236,7 +1236,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
                   }}
                 />
                 <span style={{ fontSize: 15, fontWeight: 700, color: '#f4f7fb', letterSpacing: '0.08em' }}>
-                  绿龙疾速横拉靶
+                  翡翠疾速横拉靶
                 </span>
                 <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 12, color: '#1ee683' }}>
                   +30 PTS · HEADSHOT

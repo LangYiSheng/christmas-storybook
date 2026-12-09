@@ -583,7 +583,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
     playSfx('dragon_cheer');
     const message = emeraldOverdrive
       ? '恢复常规灯光'
-      : '🐉 TEAM SPIRIT 绿龙应援灯效开启！';
+      : '🎄 圣诞翡翠氛围灯效已开启！';
     onToggleEmerald();
     setDragonBubble(message);
     scheduleNamedTimer('dragonBubble', () => setDragonBubble(null), 2800);
@@ -853,18 +853,18 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
         <FrostedWindowCanvas onWipeSound={() => playSfx('glass_wipe')} />
       </div>
 
-      {/* 8. 踌躇暹罗猫（刀剑笑） */}
+      {/* 8. 客厅暹罗猫 */}
       <button
         type="button"
         className="world-hotspot"
         style={{ ...box(630, 168, 33, 44), zIndex: catBubble ? 38 : 18 }}
         onClick={handlePetCat}
-        aria-label="踌躇暹罗猫 · 刀剑笑"
+        aria-label="暹罗猫 · 点击撸猫"
       >
         <span className="sprite-shadow" aria-hidden="true" />
         <img
           src={assetUrl('assets/v3/siamese_cat.png')}
-          alt="踌躇暹罗猫（刀剑笑）"
+          alt="暹罗猫"
           className={`pixel-art ${catBouncing ? 'anim-happy-bounce' : 'anim-breathe'}`}
           style={{
             position: 'relative',
@@ -919,21 +919,21 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
             {catBubble}
           </span>
         )}
-        {!catBubble && <span className="world-hint">踌躇暹罗猫 · 刀剑笑</span>}
+        {!catBubble && <span className="world-hint">暹罗猫 · 点击撸猫</span>}
       </button>
 
-      {/* 9. 灵魂斜眼小白狗（很一bamn） */}
+      {/* 9. 客厅小白狗 */}
       <button
         type="button"
         className="world-hotspot"
         style={{ ...box(684, 168, 40, 44), zIndex: dogBubble ? 38 : 18 }}
         onClick={handlePetDog}
-        aria-label="斜眼小白狗 · 很一bamn"
+        aria-label="小白狗 · 点击撸狗"
       >
         <span className="sprite-shadow" aria-hidden="true" />
         <img
           src={assetUrl('assets/v3/white_dog.png')}
-          alt="灵魂斜眼小白狗（很一bamn）"
+          alt="小白狗"
           className={`pixel-art ${dogBouncing ? 'anim-happy-bounce' : 'anim-breathe'}`}
           style={{
             position: 'relative',
@@ -984,7 +984,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
             {dogBubble}
           </span>
         )}
-        {!dogBubble && <span className="world-hint green">斜眼小白狗 · 很一bamn</span>}
+        {!dogBubble && <span className="world-hint green">小白狗 · 点击撸狗</span>}
       </button>
 
       {/* 10. Vintage Gramophone */}
@@ -1216,14 +1216,14 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           playSfx('ui_click');
           onOpenAimLab();
         }}
-        aria-label="圣诞像素练枪 · 瓦学弟机位"
+        aria-label="圣诞像素练枪 · 无畏契约机位"
       >
         <span
           className="px-marker red"
           style={{ top: '6%', right: '6%' }}
           aria-hidden="true"
         />
-        <span className="world-hint">圣诞像素练枪 · 瓦学弟机位</span>
+        <span className="world-hint">圣诞像素练枪 · 无畏契约机位</span>
       </button>
 
       {/* 16b. Right Monitor (CS2 Aim Lab) */}
@@ -1301,12 +1301,12 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           </span>
         )}
         {spikeBubble && (
-          <span className="px-bubble">⚡ 0.01 秒拆包成功！刀剑笑残局绝杀！</span>
+          <span className="px-bubble">⚡ 0.01 秒极限拆包成功！残局绝杀！</span>
         )}
         {!spikeBubble && <span className="world-hint">爆能器 · 点击拆包</span>}
       </button>
 
-      {/* 18. Built-in Team Spirit Green Dragon Wall Banner */}
+      {/* 18. Built-in Festive Christmas Pine Wall Tapestry */}
       <button
         type="button"
         className="world-hotspot"
@@ -1315,7 +1315,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           zIndex: dragonBubble ? 38 : 17,
         }}
         onClick={handleDragonBannerClick}
-        aria-label="绿龙队旗 · 切换荧光绿应援灯"
+        aria-label="圣诞挂旗 · 切换氛围灯效"
       >
         {emeraldOverdrive && (
           <span
@@ -1326,7 +1326,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
         )}
         {dragonBubble && <span className="px-bubble emerald">{dragonBubble}</span>}
         {!dragonBubble && (
-          <span className="world-hint green">绿龙队旗 · 切换荧光绿应援灯</span>
+          <span className="world-hint green">圣诞挂旗 · 切换氛围灯效</span>
         )}
       </button>
 

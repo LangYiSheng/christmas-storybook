@@ -339,11 +339,11 @@ export function App() {
         <div className="flashbang-overlay" aria-live="polite">
           <img
             src={assetUrl('assets/v3/white_dog.png')}
-            alt="很一bamn斜眼白狗"
+            alt="小白狗"
             className="pixel-art"
             style={{ width: 136, height: 'auto' }}
           />
-          <div className="flashbang-caption">谁丢的白？！闪瞎啦太很一般了！！</div>
+          <div className="flashbang-caption">谁丢的白？！闪瞎啦！！</div>
         </div>
       )}
 

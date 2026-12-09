@@ -33,23 +33,23 @@ const HAT_OPTIONS: readonly OptionItem<SnowmanHat>[] = [
   { value: 'santa', label: '圣诞帽' },
   { value: 'tophat', label: '复古礼帽' },
   { value: 'beanie', label: '圣诞毛线帽' },
-  { value: 'dragon_cap', label: '绿龙应援帽', tone: 'emerald' },
+  { value: 'dragon_cap', label: '翡翠针织帽', tone: 'emerald' },
   { value: 'crown', label: '圣诞王冠' },
 ];
 
 const SCARF_OPTIONS: readonly OptionItem<SnowmanScarf>[] = [
   { value: 'none', label: '无' },
   { value: 'red_stripe', label: '圣诞红条纹', swatch: ['#d62839', '#f4f7fb'] },
-  { value: 'emerald_dragon', label: '绿龙翡翠绿', swatch: ['#1ee683', '#0b1812'], tone: 'emerald' },
+  { value: 'emerald_dragon', label: '圣诞翡翠绿', swatch: ['#1ee683', '#0b1812'], tone: 'emerald' },
   { value: 'gold_knit', label: '红绿针织', swatch: ['#146641', '#d62839'] },
   { value: 'ice_blue', label: '冰雪蓝', swatch: ['#7cc6f5', '#f4f7fb'] },
-  { value: 'valorant_pink', label: '瓦粉红黑', swatch: ['#ff4655', '#10141c'] },
+  { value: 'valorant_pink', label: '霓虹红黑', swatch: ['#ff4655', '#10141c'] },
 ];
 
 const EYES_OPTIONS: readonly OptionItem<SnowmanEyes>[] = [
   { value: 'coal', label: '黑煤球' },
   { value: 'happy', label: '眯眼笑' },
-  { value: 'side_eye', label: '很一般斜眼', tone: 'emerald' },
+  { value: 'side_eye', label: '傲娇斜眼', tone: 'emerald' },
   { value: 'sunglasses', label: '绿光墨镜', tone: 'emerald' },
   { value: 'starry', label: '星星眼' },
 ];
@@ -72,7 +72,7 @@ const ACCESSORY_OPTIONS: readonly OptionItem<SnowmanAccessory>[] = [
   { value: 'none', label: '无' },
   { value: 'buttons', label: '煤球扣' },
   { value: 'bowtie', label: '红白领结' },
-  { value: 'medal', label: '绿龙勋章', tone: 'emerald' },
+  { value: 'medal', label: '圣诞徽章', tone: 'emerald' },
   { value: 'headset', label: '电竞耳机', tone: 'emerald' },
 ];
 
@@ -148,14 +148,14 @@ function getOutfitEditorialCaption(outfit: SnowmanOutfit): {
     (outfit.hat === 'dragon_cap' || outfit.scarf === 'emerald_dragon')
   ) {
     return {
-      text: '绿龙灵魂附体 · 绝不很一般',
-      code: 'SPIRIT // EMERALD',
+      text: '傲娇翡翠特装 · 冬夜焦点',
+      code: 'EMERALD // WINTER',
       dot: 'emerald',
     };
   }
   if (outfit.scarf === 'valorant_pink' && outfit.accessory === 'headset') {
     return {
-      text: '瓦学弟雪地五排形态',
+      text: '霓虹雪地五排形态',
       code: 'SQUAD // FIVE-STACK',
       dot: 'crimson',
     };
@@ -187,8 +187,8 @@ function getOutfitEditorialCaption(outfit: SnowmanOutfit): {
     outfit.accessory === 'medal'
   ) {
     return {
-      text: '翡翠绿龙应援特装',
-      code: 'DRAGON // EDITION',
+      text: '松绿冬夜限定特装',
+      code: 'PINE // EDITION',
       dot: 'emerald',
     };
   }
@@ -201,7 +201,7 @@ function getOutfitEditorialCaption(outfit: SnowmanOutfit): {
   }
   if (outfit.eyes === 'side_eye') {
     return {
-      text: '灵魂斜眼凝视雪夜中',
+      text: '傲娇斜眼凝视雪夜中',
       code: 'SIDE-EYE // ACTIVE',
       dot: 'emerald',
     };

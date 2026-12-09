@@ -11,7 +11,7 @@ export interface GingerbreadModalProps {
 }
 
 type Phase = 'choose' | 'baking' | 'decorate' | 'result';
-type MoldId = 'gingerbread' | 'tree' | 'dragon' | 'siamese';
+type MoldId = 'gingerbread' | 'tree' | 'dog' | 'siamese';
 type ToppingId = 'smile' | 'sprinkles' | 'scarf' | 'snowflake';
 type BakeOutcome = 'underbaked' | 'perfect' | 'burnt';
 
@@ -46,11 +46,11 @@ const MOLDS: MoldMeta[] = [
     perfectNote: '松针边缘刚好烤出利落脆壳，缀上白糖霜即刻点亮餐桌。',
   },
   {
-    id: 'dragon',
+    id: 'dog',
     index: '03',
-    name: '绿龙饼干',
-    tagline: '翡翠精神限定模',
-    perfectNote: '绿龙出炉火力全开，连烤箱温控曲线都被你精准拿捏。',
+    name: '狗头饼干',
+    tagline: '呆萌垂耳汪汪款',
+    perfectNote: '垂耳与圆鼻子刚好烤出金黄焦香，连客厅的小白狗都馋得直摇尾巴。',
   },
   {
     id: 'siamese',
@@ -267,37 +267,51 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
           </g>
         )}
 
-        {mold === 'dragon' && (
+        {mold === 'dog' && (
           <g>
-            <rect x="10" y="3" width="2" height="3" fill={pal.outline} />
-            <rect x="18" y="3" width="2" height="3" fill={pal.outline} />
-            <rect x="3" y="11" width="6" height="7" fill={pal.outline} />
-            <rect x="23" y="11" width="6" height="7" fill={pal.outline} />
-            <rect x="9" y="5" width="13" height="8" fill={pal.outline} />
-            <rect x="9" y="13" width="14" height="11" fill={pal.outline} />
-            <rect x="10" y="24" width="4" height="4" fill={pal.outline} />
-            <rect x="18" y="24" width="4" height="4" fill={pal.outline} />
-            <rect x="23" y="20" width="5" height="4" fill={pal.outline} />
-            <rect x="26" y="18" width="3" height="3" fill={pal.outline} />
+            {/* Outer outline: rounded puppy head + two floppy droopy ears + chubby cheeks */}
+            <rect x="10" y="4" width="12" height="2" fill={pal.outline} />
+            <rect x="8" y="5" width="16" height="3" fill={pal.outline} />
+            {/* Left & Right floppy ears */}
+            <rect x="4" y="7" width="5" height="4" fill={pal.outline} />
+            <rect x="3" y="10" width="5" height="9" fill={pal.outline} />
+            <rect x="4" y="19" width="4" height="2" fill={pal.outline} />
+            <rect x="23" y="7" width="5" height="4" fill={pal.outline} />
+            <rect x="24" y="10" width="5" height="9" fill={pal.outline} />
+            <rect x="24" y="19" width="4" height="2" fill={pal.outline} />
+            {/* Main puppy head & rounded snout jaw */}
+            <rect x="7" y="8" width="18" height="15" fill={pal.outline} />
+            <rect x="8" y="23" width="16" height="3" fill={pal.outline} />
+            <rect x="10" y="26" width="12" height="2" fill={pal.outline} />
 
-            <rect x="10" y="4" width="1" height="2" fill={pal.light} />
-            <rect x="19" y="4" width="1" height="2" fill={pal.light} />
-            <rect x="10" y="6" width="11" height="6" fill={pal.base} />
-            <rect x="4" y="12" width="5" height="5" fill={pal.shade} />
-            <rect x="23" y="12" width="5" height="5" fill={pal.shade} />
-            <rect x="10" y="13" width="12" height="10" fill={pal.base} />
-            <rect x="13" y="15" width="6" height="7" fill={pal.light} />
-            <rect x="11" y="24" width="2" height="3" fill={pal.base} />
-            <rect x="19" y="24" width="2" height="3" fill={pal.base} />
-            <rect x="22" y="21" width="5" height="2" fill={pal.base} />
-            <rect x="27" y="19" width="1" height="2" fill={pal.light} />
+            {/* Floppy ear fills (slightly deeper toasted shade for clear silhouette) */}
+            <rect x="5" y="8" width="3" height="3" fill={pal.shade} />
+            <rect x="4" y="11" width="3" height="8" fill={pal.shade} />
+            <rect x="5" y="18" width="2" height="2" fill={pal.earDark} />
+            <rect x="24" y="8" width="3" height="3" fill={pal.shade} />
+            <rect x="25" y="11" width="3" height="8" fill={pal.shade} />
+            <rect x="25" y="18" width="2" height="2" fill={pal.earDark} />
 
-            {!burnt && (
-              <>
-                <rect x="5" y="13" width="2" height="2" fill="#1ee683" opacity="0.82" />
-                <rect x="25" y="13" width="2" height="2" fill="#1ee683" opacity="0.82" />
-              </>
-            )}
+            {/* Rounded puppy head dough fill */}
+            <rect x="10" y="5" width="12" height="2" fill={pal.base} />
+            <rect x="9" y="7" width="14" height="16" fill={pal.base} />
+            <rect x="8" y="10" width="16" height="12" fill={pal.base} />
+            <rect x="9" y="23" width="14" height="2" fill={pal.base} />
+            <rect x="11" y="25" width="10" height="2" fill={pal.base} />
+
+            {/* Forehead highlight + cute raised snout muzzle pad */}
+            <rect x="11" y="6" width="8" height="1" fill={pal.light} />
+            <rect x="9" y="8" width="2" height="4" fill={pal.light} />
+            <rect x="12" y="16" width="8" height="6" fill={pal.light} />
+            <rect x="11" y="18" width="10" height="4" fill={pal.light} />
+            {/* Lower chin shadow */}
+            <rect x="11" y="25" width="10" height="1" fill={pal.shade} />
+            <rect x="22" y="16" width="2" height="6" fill={pal.shade} />
+
+            {/* Cute baked pixel dog nose (always visible on dog head cookie!) */}
+            <rect x="14" y="16" width="4" height="2" fill={burnt ? '#05070a' : '#26140c'} />
+            <rect x="15" y="18" width="2" height="1" fill={burnt ? '#05070a' : '#26140c'} />
+            {!burnt && <rect x="14" y="16" width="1" height="1" fill="#f4f7fb" opacity="0.65" />}
           </g>
         )}
 
@@ -332,16 +346,16 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
             <rect x="14" y="20" width="2" height="1" fill="#05070a" />
             <rect x="18" y="16" width="1" height="2" fill="#05070a" />
             {/* Sulky droopy white eyes */}
-            <rect x="12" y="8" width="2" height="1" fill="#f4f7fb" />
-            <rect x="13" y="9" width="1" height="1" fill="#f4f7fb" />
-            <rect x="18" y="8" width="2" height="1" fill="#f4f7fb" />
-            <rect x="18" y="9" width="1" height="1" fill="#f4f7fb" />
+            <rect x="12" y={mold === 'dog' ? 11 : 8} width="2" height="1" fill="#f4f7fb" />
+            <rect x="13" y={mold === 'dog' ? 12 : 9} width="1" height="1" fill="#f4f7fb" />
+            <rect x="18" y={mold === 'dog' ? 11 : 8} width="2" height="1" fill="#f4f7fb" />
+            <rect x="18" y={mold === 'dog' ? 12 : 9} width="1" height="1" fill="#f4f7fb" />
             {/* Tiny shiny tear */}
-            <rect x="11" y="10" width="1" height="2" fill="#f4f7fb" />
+            <rect x="11" y={mold === 'dog' ? 13 : 10} width="1" height="2" fill="#f4f7fb" />
             {/* Sulky frown */}
-            <rect x="14" y="12" width="4" height="1" fill="#909cb0" />
-            <rect x="13" y="13" width="1" height="1" fill="#909cb0" />
-            <rect x="18" y="13" width="1" height="1" fill="#909cb0" />
+            <rect x="14" y={mold === 'dog' ? 20 : 12} width="4" height="1" fill="#909cb0" />
+            <rect x="13" y={mold === 'dog' ? 21 : 13} width="1" height="1" fill="#909cb0" />
+            <rect x="18" y={mold === 'dog' ? 21 : 13} width="1" height="1" fill="#909cb0" />
             {/* Crimson charcoal ember flecks */}
             <rect x="16" y="21" width="1" height="1" fill="#f23f50" />
             <rect x="20" y="15" width="1" height="1" fill="#d62839" />
@@ -350,19 +364,19 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
 
         {/* ==================== DEFAULT UNDECORATED EYES ==================== */}
         {!burnt && !showSmile && (
-          <g opacity="0.5">
+          <g opacity="0.55">
             <rect
-              x="13"
-              y={mold === 'tree' ? 11 : mold === 'siamese' ? 12 : 7}
-              width="1"
-              height="1"
+              x={mold === 'dog' ? 11 : 13}
+              y={mold === 'tree' ? 11 : mold === 'siamese' || mold === 'dog' ? 12 : 7}
+              width={mold === 'dog' ? 2 : 1}
+              height={mold === 'dog' ? 2 : 1}
               fill="#07090d"
             />
             <rect
-              x="18"
-              y={mold === 'tree' ? 11 : mold === 'siamese' ? 12 : 7}
-              width="1"
-              height="1"
+              x={mold === 'dog' ? 19 : 18}
+              y={mold === 'tree' ? 11 : mold === 'siamese' || mold === 'dog' ? 12 : 7}
+              width={mold === 'dog' ? 2 : 1}
+              height={mold === 'dog' ? 2 : 1}
               fill="#07090d"
             />
           </g>
@@ -381,6 +395,24 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
                 <rect x="19" y="12" width="1" height="1" fill="#f23f50" />
                 <rect x="14" y="13" width="4" height="1" fill="#f4f7fb" />
               </>
+            ) : mold === 'dog' ? (
+              <>
+                {/* Expressive white puppy eyes with playful side-glance pupils + happy w-mouth + rosy cheeks */}
+                <rect x="10" y="11" width="3" height="3" fill="#f4f7fb" />
+                <rect x="19" y="11" width="3" height="3" fill="#f4f7fb" />
+                <rect x="11" y="12" width="2" height="2" fill="#07090d" />
+                <rect x="20" y="12" width="2" height="2" fill="#07090d" />
+                <rect x="11" y="12" width="1" height="1" fill="#f4f7fb" />
+                <rect x="20" y="12" width="1" height="1" fill="#f4f7fb" />
+                {/* Rosy pixel blush */}
+                <rect x="9" y="15" width="2" height="1" fill="#f23f50" />
+                <rect x="21" y="15" width="2" height="1" fill="#f23f50" />
+                {/* Cute puppy W smile + pink tongue */}
+                <rect x="13" y="20" width="2" height="1" fill="#07090d" />
+                <rect x="15" y="19" width="2" height="1" fill="#07090d" />
+                <rect x="17" y="20" width="2" height="1" fill="#07090d" />
+                <rect x="15" y="21" width="2" height="2" fill="#f23f50" />
+              </>
             ) : mold === 'siamese' ? (
               <>
                 <rect x="12" y="11" width="2" height="2" fill="#1ee683" />
@@ -398,20 +430,8 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
               <>
                 <rect x="12" y="7" width="2" height="2" fill="#f4f7fb" />
                 <rect x="18" y="7" width="2" height="2" fill="#f4f7fb" />
-                <rect
-                  x="13"
-                  y="8"
-                  width="1"
-                  height="1"
-                  fill={mold === 'dragon' ? '#146641' : '#07090d'}
-                />
-                <rect
-                  x="19"
-                  y="8"
-                  width="1"
-                  height="1"
-                  fill={mold === 'dragon' ? '#146641' : '#07090d'}
-                />
+                <rect x="13" y="8" width="1" height="1" fill="#07090d" />
+                <rect x="19" y="8" width="1" height="1" fill="#07090d" />
                 <rect x="11" y="9" width="1" height="1" fill="#f23f50" />
                 <rect x="20" y="9" width="1" height="1" fill="#f23f50" />
                 <rect x="13" y="10" width="1" height="1" fill="#f4f7fb" />
@@ -435,6 +455,15 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
                 <rect x="9" y="22" width="2" height="2" fill="#d62839" />
                 <rect x="16" y="21" width="2" height="2" fill="#f4f7fb" />
                 <rect x="22" y="22" width="2" height="2" fill="#1ee683" />
+              </>
+            ) : mold === 'dog' ? (
+              <>
+                <rect x="13" y="7" width="2" height="2" fill="#d62839" />
+                <rect x="17" y="7" width="2" height="2" fill="#1ee683" />
+                <rect x="5" y="13" width="1" height="2" fill="#f4f7fb" />
+                <rect x="26" y="13" width="1" height="2" fill="#f4f7fb" />
+                <rect x="10" y="22" width="2" height="1" fill="#1ee683" />
+                <rect x="20" y="22" width="2" height="1" fill="#d62839" />
               </>
             ) : (
               <>
@@ -460,6 +489,16 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
                 <rect x="19" y="15" width="2" height="2" fill="#f4f7fb" />
                 <rect x="19" y="17" width="3" height="4" fill="#d62839" />
                 <rect x="19" y="20" width="3" height="1" fill="#1ee683" />
+              </>
+            ) : mold === 'dog' ? (
+              <>
+                {/* Festive red & white scarf collar tucked snugly under puppy chin */}
+                <rect x="10" y="24" width="12" height="3" fill="#d62839" />
+                <rect x="12" y="24" width="2" height="3" fill="#f4f7fb" />
+                <rect x="16" y="24" width="2" height="3" fill="#f4f7fb" />
+                <rect x="20" y="24" width="1" height="3" fill="#f4f7fb" />
+                <rect x="19" y="27" width="3" height="3" fill="#d62839" />
+                <rect x="19" y="29" width="3" height="1" fill="#1ee683" />
               </>
             ) : mold === 'siamese' ? (
               <>
@@ -1509,8 +1548,8 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
               }}
             >
               “它烤成了一块委屈的
-              <span style={{ color: '#f23f50' }}>黑炭姜饼人</span>
-              … 很一般都不想吃！”
+              <span style={{ color: '#f23f50' }}>黑炭姜饼</span>
+              … 连客厅里的小狗闻了都扭头就跑！”
             </p>
 
             <span

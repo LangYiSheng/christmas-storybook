@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, CSSProperties, Dispatch, FC, SetStateAction } from 'react';
 import type { SfxName } from '../../audio/spatialAudio';
-import { FRIEND_LETTERS, encodeCustomCard } from '../../data/friends';
+import { encodeCustomCard } from '../../data/friends';
 import type { FriendLetter } from '../../types';
 import { FullscreenShell } from '../fullscreen/FullscreenShell';
 
@@ -12,25 +12,36 @@ interface LetterModalProps {
   playSfx: (s: SfxName) => void;
 }
 
-type PresetKey = '刀剑笑' | '很一般';
+type TemplateKey = 'warm' | 'squad';
 
-const PRESET_OPTIONS: {
-  key: PresetKey;
+const TEMPLATE_OPTIONS: {
+  key: TemplateKey;
   label: string;
   sublabel: string;
   accent: string;
+  body: string;
+  from: string;
+  wish: string;
 }[] = [
   {
-    key: '刀剑笑',
-    label: '🐱 刀剑笑 (?to=刀剑笑)',
-    sublabel: '瓦学弟 VIP · 踌躇暹罗猫专属信件',
+    key: 'warm',
+    label: '🎄 冬夜老友模板',
+    sublabel: '通用温暖圣诞短笺 · 填入好友称呼即可发送',
     accent: '#d62839',
+    body:
+      '圣诞快乐！外面的雪已经积得很厚了，快推门进来烤烤火——壁炉、热可可和亮闪闪的圣诞树都早已为你准备好啦。\n\n谢谢你这一年的陪伴和无数开心瞬间，祝你新的一年万事顺意、天天开心，永远热忱闪亮！',
+    from: '在雪夜小屋等你过节的好朋友',
+    wish: '圣诞快乐！愿星光、雪花与好运永远偏爱我们！',
   },
   {
-    key: '很一般',
-    label: '🐶 很一bamn (?to=很一般)',
-    sublabel: 'TEAM SPIRIT 绿龙忠粉 · 斜眼白狗专属信件',
+    key: 'squad',
+    label: '🎮 开黑战友模板',
+    sublabel: '通用组队开黑祝福 · 适合群里每一位游戏搭子',
     accent: '#1ee683',
+    body:
+      '圣诞快乐！今年一起通宵开黑、语音互坑的日子真的太爽了——快滑进电竞房热身练枪，桌边还有一堆好玩的小彩蛋等你翻！\n\n祝你新的一年把把顺手、排位连胜永不掉线，现实里也一路绿灯、暴富暴开心！',
+    from: '永远等你上线组队的好兄弟',
+    wish: '圣诞快乐！今晚别鸽，准时上线开黑！',
   },
 ];
 
@@ -70,7 +81,7 @@ export const LetterModal: FC<LetterModalProps> = ({
   const [unfolding, setUnfolding] = useState(false);
 
   // Generator state
-  const [selectedPreset, setSelectedPreset] = useState<PresetKey | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<TemplateKey | null>(null);
   const [toName, setToName] = useState('');
   const [bodyText, setBodyText] = useState('');
   const [fromName, setFromName] = useState('');
@@ -93,22 +104,21 @@ export const LetterModal: FC<LetterModalProps> = ({
     }, 240);
   };
 
-  const handleSelectPreset = (key: PresetKey) => {
+  const handleSelectTemplate = (key: TemplateKey) => {
     playSfx('ui_click');
-    const preset = FRIEND_LETTERS[key];
-    setSelectedPreset(key);
+    const tpl = TEMPLATE_OPTIONS.find((item) => item.key === key);
+    setSelectedTemplate(key);
     setCopyFeedback(null);
-    if (preset) {
-      setToName(key);
-      setBodyText(preset.paragraphs.join('\n\n'));
-      setFromName(preset.signature);
-      setWishText(preset.finaleWish);
+    if (tpl) {
+      setBodyText(tpl.body);
+      setFromName(tpl.from);
+      setWishText(tpl.wish);
     }
   };
 
   const handleClearCustom = () => {
     playSfx('ui_click');
-    setSelectedPreset(null);
+    setSelectedTemplate(null);
     setToName('');
     setBodyText('');
     setFromName('');
@@ -119,7 +129,6 @@ export const LetterModal: FC<LetterModalProps> = ({
   const handleFieldEdit =
     (setter: Dispatch<SetStateAction<string>>) =>
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setSelectedPreset(null);
       setCopyFeedback(null);
       setter(e.target.value);
     };
@@ -129,14 +138,6 @@ export const LetterModal: FC<LetterModalProps> = ({
       typeof window !== 'undefined'
         ? `${window.location.origin}${window.location.pathname}`
         : '';
-
-    if (selectedPreset) {
-      return {
-        shareUrl: `${baseUrl}?to=${encodeURIComponent(selectedPreset)}`,
-        displayUrl: `${baseUrl}?to=${selectedPreset}`,
-        linkKind: 'preset' as const,
-      };
-    }
 
     const trimmedTo = toName.trim();
     const trimmedBody = bodyText.trim();
@@ -171,7 +172,7 @@ export const LetterModal: FC<LetterModalProps> = ({
       displayUrl: '',
       linkKind: 'empty' as const,
     };
-  }, [selectedPreset, toName, bodyText, fromName, wishText]);
+  }, [toName, bodyText, fromName, wishText]);
 
   const handleCopyUrl = async () => {
     if (!shareUrl) return;
@@ -248,8 +249,6 @@ export const LetterModal: FC<LetterModalProps> = ({
     letterSpacing: '0.12em',
     marginBottom: 4,
   };
-
-  const activePresetPreview = selectedPreset ? FRIEND_LETTERS[selectedPreset] : null;
 
   return (
     <FullscreenShell
@@ -844,7 +843,7 @@ export const LetterModal: FC<LetterModalProps> = ({
           }}
         >
           <div className="letter-gen-grid">
-            {/* LEFT COLUMN: Quick Presets + Underline-Only Inputs */}
+            {/* LEFT COLUMN: Universal Templates + Underline-Only Inputs */}
             <section style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
               <div>
                 <div
@@ -864,9 +863,9 @@ export const LetterModal: FC<LetterModalProps> = ({
                       color: '#909cb0',
                     }}
                   >
-                    01 / BUILT-IN PRESETS · 一键短链预设
+                    01 / QUICK TEMPLATES · 通用祝福模板
                   </span>
-                  {(selectedPreset || toName || bodyText || fromName || wishText) && (
+                  {(selectedTemplate || toName || bodyText || fromName || wishText) && (
                     <button
                       type="button"
                       onClick={handleClearCustom}
@@ -893,20 +892,20 @@ export const LetterModal: FC<LetterModalProps> = ({
                     gap: 12,
                   }}
                 >
-                  {PRESET_OPTIONS.map((preset) => {
-                    const active = selectedPreset === preset.key;
+                  {TEMPLATE_OPTIONS.map((tpl) => {
+                    const active = selectedTemplate === tpl.key;
                     return (
                       <button
-                        key={preset.key}
+                        key={tpl.key}
                         type="button"
-                        onClick={() => handleSelectPreset(preset.key)}
+                        onClick={() => handleSelectTemplate(tpl.key)}
                         style={{
                           padding: '12px 14px',
                           borderRadius: 0,
                           border: active
-                            ? `1.5px solid ${preset.accent}`
+                            ? `1.5px solid ${tpl.accent}`
                             : '1px solid rgba(244, 247, 251, 0.2)',
-                          borderLeft: `4px solid ${active ? preset.accent : 'rgba(244, 247, 251, 0.25)'}`,
+                          borderLeft: `4px solid ${active ? tpl.accent : 'rgba(244, 247, 251, 0.25)'}`,
                           background: active ? '#10141c' : 'transparent',
                           color: '#f4f7fb',
                           textAlign: 'left',
@@ -919,11 +918,11 @@ export const LetterModal: FC<LetterModalProps> = ({
                             fontFamily: 'var(--font-serif)',
                             fontSize: 13.5,
                             fontWeight: 700,
-                            color: active ? preset.accent : '#f4f7fb',
+                            color: active ? tpl.accent : '#f4f7fb',
                             letterSpacing: '0.03em',
                           }}
                         >
-                          {preset.label}
+                          {tpl.label}
                         </div>
                         <div
                           style={{
@@ -932,7 +931,7 @@ export const LetterModal: FC<LetterModalProps> = ({
                             color: '#909cb0',
                           }}
                         >
-                          {preset.sublabel}
+                          {tpl.sublabel}
                         </div>
                       </button>
                     );
@@ -955,7 +954,7 @@ export const LetterModal: FC<LetterModalProps> = ({
                     className="letter-editorial-input"
                     value={toName}
                     onChange={handleFieldEdit(setToName)}
-                    placeholder="例如：阿泽 / 瓦学弟 / 最靠谱的搭子"
+                    placeholder="例如：阿泽 / 小明 / 最靠谱的搭子"
                     style={underlineInputStyle}
                   />
                 </div>
@@ -1051,27 +1050,25 @@ export const LetterModal: FC<LetterModalProps> = ({
                     letterSpacing: '0.1em',
                     padding: '3px 8px',
                     border: `1px solid ${
-                      linkKind === 'preset'
-                        ? '#1ee683'
-                        : linkKind === 'custom'
-                          ? '#d62839'
+                      linkKind === 'custom'
+                        ? '#d62839'
+                        : linkKind === 'quick_to'
+                          ? '#1ee683'
                           : 'rgba(244, 247, 251, 0.25)'
                     }`,
                     color:
-                      linkKind === 'preset'
-                        ? '#1ee683'
-                        : linkKind === 'custom'
-                          ? '#f23f50'
+                      linkKind === 'custom'
+                        ? '#f23f50'
+                        : linkKind === 'quick_to'
+                          ? '#1ee683'
                           : '#909cb0',
                   }}
                 >
-                  {linkKind === 'preset'
-                    ? 'SHORTLINK ?to='
-                    : linkKind === 'custom'
-                      ? 'ENCRYPTED ?card='
-                      : linkKind === 'quick_to'
-                        ? 'QUICK ?to='
-                        : 'WAITING'}
+                  {linkKind === 'custom'
+                    ? 'ENCRYPTED ?card='
+                    : linkKind === 'quick_to'
+                      ? 'QUICK ?to='
+                      : 'WAITING'}
                 </span>
               </div>
 
@@ -1096,7 +1093,7 @@ export const LetterModal: FC<LetterModalProps> = ({
                   }}
                 >
                   {displayUrl ||
-                    '选择左侧内置预设，或填写朋友称呼与祝福正文，专属加密链接将在此实时生成…'}
+                    '输入朋友称呼，并选用上方模板或自由填写祝福正文，专属加密链接将在此实时生成…'}
                 </div>
               </div>
 
@@ -1161,7 +1158,7 @@ export const LetterModal: FC<LetterModalProps> = ({
                 </div>
               )}
 
-              {/* Subtle Live Summary / Preset Note */}
+              {/* Subtle Live Summary Note */}
               <div
                 style={{
                   marginTop: 4,
@@ -1175,27 +1172,13 @@ export const LetterModal: FC<LetterModalProps> = ({
                   color: '#909cb0',
                 }}
               >
-                {activePresetPreview ? (
-                  <>
-                    <div style={{ color: '#f4f7fb', fontWeight: 700 }}>
-                      当前预览：{activePresetPreview.greeting}
-                    </div>
-                    <div>烟花结语：「{activePresetPreview.finaleWish}」</div>
-                    <div style={{ fontSize: 12 }}>
-                      修改左侧任意文字即可自动升级为纯前端加密的 <code style={{ color: '#1ee683' }}>?card=</code> 专属定制信。
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div>
-                      所有文字均通过 Base64URL 直接编码在网址参数中，无需任何后端数据库，发送给微信好友点开即可直接看到你的定制信封、阳台烟花结语与专属明信片。
-                    </div>
-                    {toName.trim() && !bodyText.trim() && (
-                      <div style={{ color: '#f4f7fb' }}>
-                        提示：当前生成快捷称呼短链 <code style={{ color: '#1ee683' }}>?to={toName.trim()}</code>，补充「祝福正文」即可升级为完整自定义信件。
-                      </div>
-                    )}
-                  </>
+                <div>
+                  所有文字均通过 Base64URL 直接编码在网址参数中，无需任何后端数据库，发送给微信好友点开即可直接看到你的定制信封、阳台烟花结语与专属明信片。
+                </div>
+                {toName.trim() && !bodyText.trim() && (
+                  <div style={{ color: '#f4f7fb' }}>
+                    提示：当前生成快捷称呼短链 <code style={{ color: '#1ee683' }}>?to={toName.trim()}</code>，补充「祝福正文」或点击左侧模板即可升级为完整自定义信件。
+                  </div>
                 )}
               </div>
             </section>
