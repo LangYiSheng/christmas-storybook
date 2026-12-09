@@ -1,0 +1,770 @@
+/* ==========================================================================
+   Christmas Storybook v3 — Sharp Retro 16-Bit Noir Christmas Design System
+   Strict Palette: Midnight Black · Snow White · Christmas Crimson · Pine/Emerald Green
+   ZERO earthy yellow / brown chrome · ZERO rounded card boxes · ZERO bottom nav bar
+   ========================================================================== */
+
+:root {
+  --c-black: #07090d;
+  --c-charcoal: #10141c;
+  --c-panel: #151a24;
+  --c-white: #f4f7fb;
+  --c-mist: #909cb0;
+  --c-line: rgba(244, 247, 251, 0.16);
+  --c-line-strong: rgba(244, 247, 251, 0.42);
+  --c-red: #d62839;
+  --c-red-bright: #f23f50;
+  --c-red-dark: #7a121e;
+  --c-green: #146641;
+  --c-emerald: #1ee683;
+  --c-emerald-dark: #0a3824;
+
+  --font-serif: 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --font-pixel: 'Silkscreen', 'Courier New', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden !important;
+  overflow: clip !important;
+  background-color: var(--c-black);
+  color: var(--c-white);
+  font-family: var(--font-serif);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ==========================================================================
+   Seamless Panoramic World Viewport
+   ========================================================================== */
+
+.world-viewport {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overflow: clip !important;
+  background: var(--c-black);
+}
+
+.parallax-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.parallax-layer.interactive-layer {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: max-content;
+}
+
+.intro-void-segment {
+  position: relative;
+  width: 100vw;
+  min-width: 100vh;
+  height: 100%;
+  flex-shrink: 0;
+  background: var(--c-black);
+  overflow: hidden;
+}
+
+/* Single Unified 2122 x 270 Logical 16-Bit Master Panorama */
+.master-panorama-stage {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  width: calc(100vh * 2122 / 270);
+  width: calc(100dvh * 2122 / 270);
+  flex-shrink: 0;
+  background: var(--c-black);
+  overflow: hidden;
+}
+
+.master-panorama-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  object-fit: fill;
+}
+
+/* ==========================================================================
+   Crisp Minimalist World Hotspots (Zero Clunky Pills)
+   ========================================================================== */
+
+.world-hotspot {
+  position: absolute;
+  cursor: pointer;
+  z-index: 15;
+  background: transparent;
+  border: none;
+  padding: 0;
+  outline: none;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.world-hotspot:hover,
+.world-hotspot:focus-visible {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 1px #f4f7fb) drop-shadow(0 0 8px rgba(244, 247, 251, 0.55));
+  z-index: 30;
+}
+
+.world-hotspot:active {
+  transform: translateY(0px) scale(0.98);
+}
+
+/* Crisp frameless pixel hint label — pure white/black/crimson, zero rounded bubbles */
+.world-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  padding: 3px 8px;
+  background: var(--c-black);
+  border-left: 3px solid var(--c-red);
+  color: var(--c-white);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 50;
+}
+
+.world-hint.green {
+  border-left-color: var(--c-emerald);
+}
+
+.world-hotspot:hover .world-hint,
+.world-hotspot:focus-visible .world-hint {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Minimal crisp pixel pulse marker (4x4 square, never blurry circles) */
+.px-marker {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: var(--c-white);
+  box-shadow: 0 0 0 2px var(--c-black);
+  animation: pxBlink 1.8s steps(2, end) infinite;
+  pointer-events: none;
+}
+
+.px-marker.red {
+  background: var(--c-red-bright);
+}
+
+.px-marker.green {
+  background: var(--c-emerald);
+}
+
+@keyframes pxBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+/* Crisp sharp retro pixel dialogue bubble (Snow White + Ink Black + Crimson/Emerald corner) */
+.px-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: max-content;
+  min-width: 170px;
+  max-width: 278px;
+  padding: 8px 14px;
+  background: var(--c-white);
+  color: var(--c-black);
+  border: 2px solid var(--c-black);
+  border-top: 3px solid var(--c-red);
+  font-size: 12.5px;
+  line-height: 1.48;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 4px 4px 0 rgba(7, 9, 13, 0.85);
+  z-index: 60;
+  pointer-events: none;
+  animation: pxBubblePop 0.22s steps(4, end) forwards;
+}
+
+.px-bubble.emerald {
+  background: var(--c-black);
+  color: var(--c-white);
+  border: 2px solid var(--c-emerald);
+  border-top: 3px solid var(--c-emerald);
+  box-shadow: 4px 4px 0 rgba(10, 56, 36, 0.9);
+}
+
+@keyframes pxBubblePop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* Subtle stepped 16-bit pixel contact shadow for grounded sprites (never a harsh block bar) */
+.sprite-shadow {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: -1%;
+  height: 4px;
+  background: rgba(12, 18, 30, 0.28);
+  clip-path: polygon(
+    12% 0%,
+    88% 0%,
+    100% 35%,
+    100% 65%,
+    88% 100%,
+    12% 100%,
+    0% 65%,
+    0% 35%
+  );
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Retro Animations
+   ========================================================================== */
+
+@keyframes petBreathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes petBounceHappy {
+  0% { transform: translateY(0); }
+  25% { transform: translateY(-12px); }
+  55% { transform: translateY(-3px); }
+  78% { transform: translateY(-7px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes shakeHard {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, -2px); }
+  40% { transform: translate(4px, 2px); }
+  60% { transform: translate(-3px, 2px); }
+  80% { transform: translate(3px, -2px); }
+}
+
+@keyframes floatUpFade {
+  0% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -44px); }
+}
+
+.anim-breathe {
+  animation: petBreathe 2.8s steps(2, end) infinite;
+}
+
+.anim-happy-bounce {
+  animation: petBounceHappy 0.55s ease-out;
+}
+
+.anim-shake {
+  animation: shakeHard 0.42s steps(4, end);
+}
+
+/* Atmospheric room light overrides */
+.fire-glow-overlay {
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(214, 40, 57, 0.34) 0%, rgba(255, 110, 60, 0.12) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  transition: opacity 0.35s ease;
+  z-index: 8;
+}
+
+.emerald-overdrive-overlay {
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 40%, rgba(30, 230, 131, 0.34) 0%, rgba(20, 102, 65, 0.16) 55%, transparent 80%);
+  mix-blend-mode: screen;
+  animation: emeraldFlicker 2.4s ease-in-out infinite;
+  z-index: 8;
+}
+
+@keyframes emeraldFlicker {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+/* ==========================================================================
+   CS2 Flashbang Overlay (Pure Snow-White Comedic Blind)
+   ========================================================================== */
+
+.flashbang-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  pointer-events: none;
+  background: var(--c-white);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  animation: flashbangFade 1.85s ease-out forwards;
+}
+
+.flashbang-caption {
+  font-family: var(--font-serif);
+  font-size: clamp(20px, 2.8vw, 32px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--c-black);
+  padding: 10px 22px;
+  border-top: 3px solid var(--c-black);
+  border-bottom: 3px solid var(--c-red);
+}
+
+@keyframes flashbangFade {
+  0% { opacity: 0.98; }
+  45% { opacity: 0.94; }
+  100% { opacity: 0; }
+}
+
+/* ==========================================================================
+   Minimal Frameless Corner Controls (Zero Bottom Bar, Zero Clutter)
+   ========================================================================== */
+
+.minimal-corner-nav {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  z-index: 320;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  transition: opacity 0.45s ease;
+}
+
+.minimal-nav-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 2px;
+  color: rgba(244, 247, 251, 0.78);
+  font-family: var(--font-pixel), var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 2px solid transparent;
+  text-shadow: 0 2px 0 var(--c-black), 0 0 8px rgba(7, 9, 13, 0.9);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.minimal-nav-btn:hover {
+  color: var(--c-white);
+  border-bottom-color: var(--c-red);
+}
+
+.minimal-nav-btn.accent-green {
+  color: var(--c-emerald);
+}
+
+/* Minimal frameless toast notifications (Black + Crimson/Emerald stripe, ZERO rounded cards) */
+.toast-stack {
+  position: fixed;
+  top: 58px;
+  right: 22px;
+  z-index: 1600;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(7, 9, 13, 0.94);
+  border-left: 4px solid var(--c-red);
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-white);
+  max-width: 320px;
+  animation: toastSlideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-strip.emerald {
+  border-left-color: var(--c-emerald);
+}
+
+.toast-strip.white {
+  border-left-color: var(--c-white);
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* ==========================================================================
+   Fullscreen Cinematic Stage Shell (100vw x 100vh, Zero Card Boxes)
+   ========================================================================== */
+
+.fs-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--c-black);
+  color: var(--c-white);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fs-stage.theme-white {
+  background: var(--c-white);
+  color: var(--c-black);
+}
+
+.fs-topbar {
+  height: 56px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--c-line);
+  flex-shrink: 0;
+  gap: 16px;
+}
+
+.fs-stage.theme-white .fs-topbar {
+  border-bottom: 1px solid rgba(7, 9, 13, 0.14);
+}
+
+.fs-back-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  opacity: 0.82;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.fs-back-btn:hover {
+  opacity: 1;
+  color: var(--c-red-bright);
+}
+
+.fs-title-block {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.fs-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.fs-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-mist);
+  letter-spacing: 0.04em;
+}
+
+.fs-content {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* Crisp Sharp Pixel Editorial Buttons (No rounded pills, no tan/yellow!) */
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border: 2px solid var(--c-white);
+  background: transparent;
+  color: var(--c-white);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.px-btn:hover {
+  background: var(--c-white);
+  color: var(--c-black);
+}
+
+.px-btn:active {
+  transform: translateY(1px);
+}
+
+.px-btn.crimson {
+  background: var(--c-red);
+  border-color: var(--c-red);
+  color: var(--c-white);
+}
+
+.px-btn.crimson:hover {
+  background: var(--c-red-bright);
+  border-color: var(--c-red-bright);
+  color: var(--c-white);
+}
+
+.px-btn.emerald {
+  background: var(--c-green);
+  border-color: var(--c-emerald);
+  color: var(--c-white);
+}
+
+.px-btn.emerald:hover {
+  background: var(--c-emerald);
+  border-color: var(--c-emerald);
+  color: var(--c-black);
+}
+
+.px-btn.ink {
+  border-color: var(--c-black);
+  color: var(--c-black);
+}
+
+.px-btn.ink:hover {
+  background: var(--c-black);
+  color: var(--c-white);
+}
+
+.px-btn.ghost {
+  border-color: rgba(244, 247, 251, 0.28);
+  color: rgba(244, 247, 251, 0.82);
+}
+
+.px-btn.ghost:hover {
+  border-color: var(--c-white);
+  background: rgba(244, 247, 251, 0.1);
+  color: var(--c-white);
+}
+
+/* ==========================================================================
+   Fullscreen Cinematic Scene Transitions (Iris / Snow Curtain / Scanline / Telescope)
+   ========================================================================== */
+
+.scene-transition-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: all;
+  overflow: hidden;
+}
+
+/* Iris wipe */
+.trans-iris-cover {
+  position: absolute;
+  inset: 0;
+  background: var(--c-black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trans-iris-cover.closing {
+  animation: irisClose 0.27s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.trans-iris-cover.opening {
+  animation: irisOpen 0.28s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes irisClose {
+  0% { clip-path: circle(120% at 50% 50%); opacity: 0.9; }
+  100% { clip-path: circle(0% at 50% 50%); opacity: 1; }
+}
+
+/* Invert: for iris mask closing TO black we actually shrink a transparent hole OR scale a black circle OUT from center! */
+.trans-iris-ring {
+  position: absolute;
+  inset: 0;
+  background: var(--c-black);
+}
+
+.trans-iris-ring.phase-in {
+  animation: wipeRadialIn 0.26s cubic-bezier(0.5, 0, 0.2, 1) forwards;
+}
+
+.trans-iris-ring.phase-out {
+  animation: wipeRadialOut 0.28s cubic-bezier(0.2, 0, 0.1, 1) forwards;
+}
+
+@keyframes wipeRadialIn {
+  0% { clip-path: circle(0% at 50% 50%); }
+  100% { clip-path: circle(105% at 50% 50%); }
+}
+
+@keyframes wipeRadialOut {
+  0% { clip-path: circle(105% at 50% 50%); }
+  100% { clip-path: circle(0% at 50% 50%); }
+}
+
+/* Horizontal Christmas Crimson + Black Curtain Wipe */
+.trans-curtain {
+  position: absolute;
+  inset: 0;
+  background: var(--c-black);
+  border-left: 6px solid var(--c-red);
+  border-right: 6px solid var(--c-green);
+}
+
+.trans-curtain.phase-in {
+  animation: curtainIn 0.26s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+
+.trans-curtain.phase-out {
+  animation: curtainOut 0.28s cubic-bezier(0.25, 0, 0.15, 1) forwards;
+}
+
+@keyframes curtainIn {
+  0% { transform: translateX(102%); }
+  100% { transform: translateX(0%); }
+}
+
+@keyframes curtainOut {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-102%); }
+}
+
+/* Tactical Emerald Scanline Wipe (Gaming Room) */
+.trans-scanline {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    #050a08 0px,
+    #050a08 3px,
+    #0a1a12 3px,
+    #0a1a12 6px
+  );
+  border-top: 3px solid var(--c-emerald);
+  border-bottom: 3px solid var(--c-emerald);
+}
+
+.trans-scanline.phase-in {
+  animation: scanIn 0.25s steps(8, end) forwards;
+}
+
+.trans-scanline.phase-out {
+  animation: scanOut 0.26s steps(8, end) forwards;
+}
+
+@keyframes scanIn {
+  0% { transform: scaleY(0); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes scanOut {
+  0% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0); opacity: 0.4; }
+}
+
+.trans-center-stamp {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  color: var(--c-white);
+  font-family: var(--font-pixel), var(--font-serif);
+  letter-spacing: 0.2em;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .minimal-corner-nav {
+    top: 12px;
+    right: 14px;
+    gap: 12px;
+  }
+
+  .minimal-nav-btn {
+    font-size: 11.5px;
+  }
+
+  .fs-topbar {
+    height: 48px;
+    padding: 0 14px;
+  }
+
+  .fs-subtitle {
+    display: none;
+  }
+}

@@ -1,0 +1,1709 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { SfxName } from '../../audio/spatialAudio';
+import {
+  FRIDGE_MEMORIES,
+  SIAMESE_CAT_QUOTES,
+  WHITE_DOG_QUOTES,
+} from '../../data/friends';
+import type { BgmMode, FriendLetter, OrnamentId, SnowmanOutfit } from '../../types';
+import { BalconyFireworksCanvas } from '../BalconyFireworksCanvas';
+import { CollectibleTree } from '../CollectibleTree';
+import { FrostedWindowCanvas } from '../FrostedWindowCanvas';
+import { PixelSnowman } from '../PixelSnowman';
+import { assetUrl } from '../../utils/assetUrl';
+
+const W = 2122;
+const H = 270;
+
+const box = (x: number, y: number, w: number, h: number): React.CSSProperties => ({
+  left: `${(x / W) * 100}%`,
+  top: `${(y / H) * 100}%`,
+  width: `${(w / W) * 100}%`,
+  height: `${(h / H) * 100}%`,
+});
+
+export interface UnifiedWorldOverlaysProps {
+  snowmanOutfit: SnowmanOutfit;
+  letter: FriendLetter;
+  letterRead: boolean;
+  unlockedOrnaments: OrnamentId[];
+  bgmMode: BgmMode;
+  fireStoked: boolean;
+  emeraldOverdrive: boolean;
+  fireworksLaunched: number;
+  onOpenMailbox: () => void;
+  onOpenSnowmanStudio: () => void;
+  onOpenSnowballFight: () => void;
+  onStokeFire: () => void;
+  onCycleBgm: () => void;
+  onPetCat: () => void;
+  onPetDog: () => void;
+  onOpenTreeCollection: () => void;
+  onOpenOven: () => void;
+  onOpenFridge: (memoryId?: string) => void;
+  onToggleEmerald: () => void;
+  onOpenAimLab: () => void;
+  onTriggerFlashbang: () => void;
+  onOpenChimneyDrop: () => void;
+  onLaunchFirework: () => void;
+  onOpenPosterCard: () => void;
+  onOpenLinkGenerator: () => void;
+  playSfx: (s: SfxName) => void;
+}
+
+interface BurstSpec {
+  id: number;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+  delay: number;
+  color: string;
+  size: number;
+}
+
+const BGM_MODE_LABELS: Record<BgmMode, string> = {
+  musicbox: '八音盒',
+  jazz: '圣诞爵士',
+  ambient: '纯环境音',
+};
+
+const FRIDGE_POLAROID_POSITIONS: ReadonlyArray<{ left: string; top: string }> = [
+  { left: '48%', top: '6%' },
+  { left: '8%', top: '45%' },
+  { left: '52%', top: '42%' },
+  { left: '26%', top: '72%' },
+];
+
+const LAMP_SNOW_OFFSETS: ReadonlyArray<{
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  delay: number;
+}> = [
+  { x: 22, y: 16, dx: -16, dy: 58, delay: 0.0 },
+  { x: 35, y: 12, dx: -8, dy: 66, delay: 0.06 },
+  { x: 48, y: 14, dx: 4, dy: 62, delay: 0.12 },
+  { x: 60, y: 13, dx: 12, dy: 68, delay: 0.04 },
+  { x: 74, y: 18, dx: 18, dy: 56, delay: 0.16 },
+  { x: 28, y: 24, dx: -12, dy: 54, delay: 0.2 },
+  { x: 44, y: 22, dx: -4, dy: 64, delay: 0.08 },
+  { x: 56, y: 20, dx: 10, dy: 60, delay: 0.14 },
+  { x: 68, y: 24, dx: 15, dy: 52, delay: 0.24 },
+  { x: 38, y: 28, dx: -14, dy: 50, delay: 0.18 },
+  { x: 52, y: 26, dx: 6, dy: 58, delay: 0.26 },
+  { x: 64, y: 16, dx: -6, dy: 70, delay: 0.1 },
+];
+
+const FIRE_EMBER_OFFSETS: ReadonlyArray<{
+  x: number;
+  dx: number;
+  dy: number;
+  delay: number;
+  color: '#d62839' | '#f23f50' | '#f4f7fb';
+  size: number;
+}> = [
+  { x: 28, dx: -10, dy: -46, delay: 0.0, color: '#f23f50', size: 4 },
+  { x: 36, dx: 6, dy: -56, delay: 0.08, color: '#f4f7fb', size: 3 },
+  { x: 44, dx: -6, dy: -62, delay: 0.14, color: '#d62839', size: 4 },
+  { x: 50, dx: 10, dy: -52, delay: 0.04, color: '#f23f50', size: 3 },
+  { x: 58, dx: -8, dy: -64, delay: 0.18, color: '#f4f7fb', size: 3 },
+  { x: 66, dx: 12, dy: -48, delay: 0.1, color: '#d62839', size: 4 },
+  { x: 32, dx: 4, dy: -54, delay: 0.24, color: '#f23f50', size: 3 },
+  { x: 42, dx: -12, dy: -60, delay: 0.28, color: '#f4f7fb', size: 3 },
+  { x: 52, dx: 2, dy: -68, delay: 0.12, color: '#f23f50', size: 4 },
+  { x: 60, dx: 14, dy: -50, delay: 0.22, color: '#d62839', size: 3 },
+  { x: 48, dx: -4, dy: -58, delay: 0.3, color: '#f4f7fb', size: 3 },
+  { x: 70, dx: -6, dy: -44, delay: 0.16, color: '#f23f50', size: 3 },
+];
+
+const SPIKE_CONFETTI_VECTORS: ReadonlyArray<{
+  dx: number;
+  dy: number;
+  color: '#d62839' | '#f23f50' | '#f4f7fb' | '#1ee683';
+  size: number;
+}> = [
+  { dx: -36, dy: -34, color: '#f23f50', size: 4 },
+  { dx: -22, dy: -46, color: '#f4f7fb', size: 3 },
+  { dx: -6, dy: -50, color: '#1ee683', size: 4 },
+  { dx: 10, dy: -48, color: '#d62839', size: 4 },
+  { dx: 26, dy: -40, color: '#f4f7fb', size: 3 },
+  { dx: 38, dy: -28, color: '#1ee683', size: 4 },
+  { dx: -40, dy: -12, color: '#f4f7fb', size: 3 },
+  { dx: 42, dy: -10, color: '#f23f50', size: 3 },
+  { dx: -28, dy: -22, color: '#1ee683', size: 3 },
+  { dx: 24, dy: -24, color: '#d62839', size: 4 },
+  { dx: 0, dy: -38, color: '#f4f7fb', size: 4 },
+  { dx: -14, dy: -30, color: '#f23f50', size: 3 },
+];
+
+const CREEPER_BLOCK_VECTORS: ReadonlyArray<{
+  dx: number;
+  dy: number;
+  color: '#d62839' | '#146641' | '#1ee683' | '#f4f7fb';
+  size: number;
+}> = [
+  { dx: -30, dy: -26, color: '#1ee683', size: 5 },
+  { dx: -16, dy: -36, color: '#d62839', size: 4 },
+  { dx: 0, dy: -40, color: '#f4f7fb', size: 5 },
+  { dx: 16, dy: -34, color: '#146641', size: 5 },
+  { dx: 30, dy: -22, color: '#d62839', size: 4 },
+  { dx: -32, dy: -4, color: '#f4f7fb', size: 4 },
+  { dx: 32, dy: -2, color: '#1ee683', size: 4 },
+  { dx: -20, dy: 14, color: '#146641', size: 4 },
+  { dx: 20, dy: 14, color: '#f4f7fb', size: 4 },
+  { dx: 0, dy: -22, color: '#d62839', size: 5 },
+];
+
+const GLOBE_SWIRL_FLAKES: ReadonlyArray<{
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  delay: number;
+  size: number;
+}> = [
+  { x: 26, y: 42, dx: 10, dy: -16, delay: 0.0, size: 3 },
+  { x: 42, y: 54, dx: -10, dy: -18, delay: 0.08, size: 2 },
+  { x: 58, y: 46, dx: -8, dy: -14, delay: 0.14, size: 3 },
+  { x: 70, y: 52, dx: -12, dy: -16, delay: 0.05, size: 2 },
+  { x: 34, y: 28, dx: 12, dy: 12, delay: 0.18, size: 2 },
+  { x: 52, y: 24, dx: -6, dy: 16, delay: 0.12, size: 3 },
+  { x: 64, y: 30, dx: -10, dy: 14, delay: 0.22, size: 2 },
+  { x: 46, y: 38, dx: 8, dy: -12, delay: 0.26, size: 3 },
+];
+
+const MARSHMALLOW_RIM_POSITIONS: ReadonlyArray<{ left: string; bottom: string }> = [
+  { left: '24%', bottom: '68%' },
+  { left: '42%', bottom: '70%' },
+  { left: '58%', bottom: '68%' },
+  { left: '33%', bottom: '78%' },
+  { left: '50%', bottom: '80%' },
+];
+
+const OVERLAY_KEYFRAMES = `
+@keyframes uwoSnowDrop {
+  0% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--uwo-dx), var(--uwo-dy));
+  }
+}
+
+@keyframes uwoEmberRise {
+  0% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--uwo-dx), var(--uwo-dy));
+  }
+}
+
+@keyframes uwoPixelBurst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0px, 0px);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--uwo-dx), var(--uwo-dy));
+  }
+}
+
+@keyframes uwoFloatBadge {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--uwo-dx, 0px)), -42px);
+  }
+}
+
+@keyframes uwoMarshmallowPlop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -26px);
+  }
+  25% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 5px);
+  }
+}
+
+@keyframes uwoSpikeArmed {
+  0%, 100% {
+    filter: drop-shadow(0 0 2px #f23f50);
+  }
+  50% {
+    filter: drop-shadow(0 0 8px #f23f50) drop-shadow(0 0 14px #d62839);
+  }
+}
+
+@keyframes uwoWobble {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-7deg) translateY(-2px);
+  }
+  50% {
+    transform: rotate(6deg) translateY(-1px);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes uwoGlobeSwirl {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--uwo-dx), var(--uwo-dy));
+  }
+}
+
+@keyframes uwoSkyPromptFade {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+`;
+
+export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
+  snowmanOutfit,
+  letter,
+  letterRead,
+  unlockedOrnaments,
+  bgmMode,
+  fireStoked,
+  emeraldOverdrive,
+  fireworksLaunched,
+  onOpenMailbox,
+  onOpenSnowmanStudio,
+  onOpenSnowballFight,
+  onStokeFire,
+  onCycleBgm,
+  onPetCat,
+  onPetDog,
+  onOpenTreeCollection,
+  onOpenOven,
+  onOpenFridge,
+  onToggleEmerald,
+  onOpenAimLab,
+  onTriggerFlashbang,
+  onOpenChimneyDrop,
+  onLaunchFirework,
+  onOpenPosterCard,
+  onOpenLinkGenerator,
+  playSfx,
+}) => {
+  // Centralized leak-free timeout manager (every timer cleaned on unmount)
+  const timersRef = useRef<Set<number>>(new Set());
+  const namedTimersRef = useRef<Record<string, number>>({});
+  const burstIdRef = useRef(0);
+
+  const scheduleTimer = useCallback((fn: () => void, ms: number): number => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+    return id;
+  }, []);
+
+  const scheduleNamedTimer = useCallback(
+    (key: string, fn: () => void, ms: number) => {
+      const prev = namedTimersRef.current[key];
+      if (prev !== undefined) {
+        window.clearTimeout(prev);
+        timersRef.current.delete(prev);
+      }
+      const id = scheduleTimer(() => {
+        if (namedTimersRef.current[key] === id) {
+          delete namedTimersRef.current[key];
+        }
+        fn();
+      }, ms);
+      namedTimersRef.current[key] = id;
+    },
+    [scheduleTimer]
+  );
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    const namedTimers = namedTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+      Object.keys(namedTimers).forEach((k) => {
+        delete namedTimers[k];
+      });
+    };
+  }, []);
+
+  // Act 1: Streetlamp snow specks
+  const [lampSnowKey, setLampSnowKey] = useState(0);
+  const [lampSnowActive, setLampSnowActive] = useState(false);
+
+  // Act 2: Fireplace embers + bubble
+  const [fireBurstKey, setFireBurstKey] = useState(0);
+  const [fireEmbersActive, setFireEmbersActive] = useState(false);
+  const [fireBubble, setFireBubble] = useState(false);
+
+  // Act 2: Siamese Cat & White Dog
+  const [catQuoteIdx, setCatQuoteIdx] = useState(0);
+  const [catBubble, setCatBubble] = useState<string | null>(null);
+  const [catBouncing, setCatBouncing] = useState(false);
+  const [catHeartsKey, setCatHeartsKey] = useState(0);
+  const [catHeartsActive, setCatHeartsActive] = useState(false);
+
+  const [dogQuoteIdx, setDogQuoteIdx] = useState(0);
+  const [dogBubble, setDogBubble] = useState<string | null>(null);
+  const [dogBouncing, setDogBouncing] = useState(false);
+  const [dogSparksKey, setDogSparksKey] = useState(0);
+  const [dogSparksActive, setDogSparksActive] = useState(false);
+
+  // Act 2: Gramophone
+  const [bgmBubbleActive, setBgmBubbleActive] = useState(false);
+  const [bgmNotesKey, setBgmNotesKey] = useState(0);
+  const [bgmNotesActive, setBgmNotesActive] = useState(false);
+
+  // Act 3: Hot Cocoa marshmallows
+  const [marshmallows, setMarshmallows] = useState(0);
+  const [cocoaDropKey, setCocoaDropKey] = useState(0);
+  const [cocoaDropping, setCocoaDropping] = useState(false);
+  const [cocoaBubble, setCocoaBubble] = useState<string | null>(null);
+
+  // Act 4: Spike countdown + confetti
+  const [spikePhase, setSpikePhase] = useState<'idle' | 'armed' | 'defused'>('idle');
+  const [spikePulseSpeed, setSpikePulseSpeed] = useState<number>(0.36);
+  const [spikeConfetti, setSpikeConfetti] = useState<BurstSpec[]>([]);
+  const [spikeBubble, setSpikeBubble] = useState(false);
+
+  // Act 4: Green Dragon Banner bubble
+  const [dragonBubble, setDragonBubble] = useState<string | null>(null);
+
+  // Act 4: Creeper / Goose / R.E.P.O. / PEAK
+  const [creeperShaking, setCreeperShaking] = useState(false);
+  const [creeperBlocks, setCreeperBlocks] = useState<BurstSpec[]>([]);
+  const [creeperBubble, setCreeperBubble] = useState(false);
+
+  const [gooseBouncing, setGooseBouncing] = useState(false);
+  const [gooseBubble, setGooseBubble] = useState(false);
+
+  const [repoWobbling, setRepoWobbling] = useState(false);
+  const [repoCostKey, setRepoCostKey] = useState(0);
+  const [repoCostActive, setRepoCostActive] = useState(false);
+  const [repoBubble, setRepoBubble] = useState(false);
+
+  const [peakFlutter, setPeakFlutter] = useState(false);
+  const [peakBubble, setPeakBubble] = useState(false);
+
+  // Act 5: Snow Globe & Balcony Firework Crate salvo
+  const [globeShaking, setGlobeShaking] = useState(false);
+  const [globeSwirlKey, setGlobeSwirlKey] = useState(0);
+  const [globeSwirling, setGlobeSwirling] = useState(false);
+  const [globeBubble, setGlobeBubble] = useState(false);
+
+  const [salvoCount, setSalvoCount] = useState(0);
+
+  // ----- Event Handlers -----
+
+  const handleLampClick = () => {
+    playSfx('lamp_jingle');
+    setLampSnowKey((k) => k + 1);
+    setLampSnowActive(true);
+    scheduleNamedTimer('lampSnow', () => setLampSnowActive(false), 1150);
+  };
+
+  const handleFireplaceClick = () => {
+    playSfx('fire_stoke');
+    onStokeFire();
+    setFireBurstKey((k) => k + 1);
+    setFireEmbersActive(true);
+    setFireBubble(true);
+    scheduleNamedTimer('fireEmbers', () => setFireEmbersActive(false), 1200);
+    scheduleNamedTimer('fireBubble', () => setFireBubble(false), 2600);
+  };
+
+  const handlePetCat = () => {
+    playSfx('cat_purr');
+    onPetCat();
+    const quote = SIAMESE_CAT_QUOTES[catQuoteIdx % SIAMESE_CAT_QUOTES.length];
+    setCatQuoteIdx((i) => (i + 1) % SIAMESE_CAT_QUOTES.length);
+    setCatBubble(quote);
+    setCatBouncing(false);
+    scheduleNamedTimer('catBounceStart', () => setCatBouncing(true), 10);
+    scheduleNamedTimer('catBounceEnd', () => setCatBouncing(false), 580);
+    setCatHeartsKey((k) => k + 1);
+    setCatHeartsActive(true);
+    scheduleNamedTimer('catHearts', () => setCatHeartsActive(false), 1100);
+    scheduleNamedTimer('catBubble', () => setCatBubble(null), 3400);
+  };
+
+  const handlePetDog = () => {
+    playSfx('dog_bark');
+    onPetDog();
+    const quote = WHITE_DOG_QUOTES[dogQuoteIdx % WHITE_DOG_QUOTES.length];
+    setDogQuoteIdx((i) => (i + 1) % WHITE_DOG_QUOTES.length);
+    setDogBubble(quote);
+    setDogBouncing(false);
+    scheduleNamedTimer('dogBounceStart', () => setDogBouncing(true), 10);
+    scheduleNamedTimer('dogBounceEnd', () => setDogBouncing(false), 580);
+    setDogSparksKey((k) => k + 1);
+    setDogSparksActive(true);
+    scheduleNamedTimer('dogSparks', () => setDogSparksActive(false), 1100);
+    scheduleNamedTimer('dogBubble', () => setDogBubble(null), 3400);
+  };
+
+  const handleGramophoneClick = () => {
+    playSfx('ui_click');
+    onCycleBgm();
+    setBgmBubbleActive(true);
+    setBgmNotesKey((k) => k + 1);
+    setBgmNotesActive(true);
+    scheduleNamedTimer('bgmNotes', () => setBgmNotesActive(false), 1200);
+    scheduleNamedTimer('bgmBubble', () => setBgmBubbleActive(false), 2400);
+  };
+
+  const handleCocoaClick = () => {
+    playSfx('cocoa_plop');
+    if (marshmallows < 5) {
+      const nextCount = marshmallows + 1;
+      setMarshmallows(nextCount);
+      setCocoaDropKey((k) => k + 1);
+      setCocoaDropping(true);
+      scheduleNamedTimer('cocoaDrop', () => setCocoaDropping(false), 620);
+      setCocoaBubble(
+        nextCount >= 5 ? '棉花糖堆满啦！' : `扑通！第 ${nextCount} 颗棉花糖`
+      );
+    } else {
+      setCocoaBubble('棉花糖堆满啦！');
+    }
+    scheduleNamedTimer('cocoaBubble', () => setCocoaBubble(null), 2400);
+  };
+
+  const handleSpikeClick = () => {
+    if (spikePhase === 'armed') return;
+    setSpikePhase('armed');
+    setSpikePulseSpeed(0.34);
+    setSpikeBubble(false);
+
+    // Beat 1
+    playSfx('spike_beep');
+
+    // Beat 2 (faster)
+    scheduleNamedTimer(
+      'spikeBeat2',
+      () => {
+        setSpikePulseSpeed(0.22);
+        playSfx('spike_beep');
+      },
+      340
+    );
+
+    // Beat 3 (fastest)
+    scheduleNamedTimer(
+      'spikeBeat3',
+      () => {
+        setSpikePulseSpeed(0.14);
+        playSfx('spike_beep');
+      },
+      580
+    );
+
+    // Defuse confetti burst
+    scheduleNamedTimer(
+      'spikeDefuse',
+      () => {
+        playSfx('spike_confetti');
+        setSpikePhase('defused');
+        const batchId = ++burstIdRef.current;
+        setSpikeConfetti(
+          SPIKE_CONFETTI_VECTORS.map((vec, i) => ({
+            id: batchId * 100 + i,
+            startX: 50,
+            startY: 36,
+            dx: vec.dx,
+            dy: vec.dy,
+            delay: (i % 4) * 0.03,
+            color: vec.color,
+            size: vec.size,
+          }))
+        );
+        setSpikeBubble(true);
+        scheduleNamedTimer('spikeConfettiClear', () => setSpikeConfetti([]), 1000);
+        scheduleNamedTimer(
+          'spikeReset',
+          () => {
+            setSpikePhase('idle');
+            setSpikeBubble(false);
+          },
+          3200
+        );
+      },
+      780
+    );
+  };
+
+  const handleDragonBannerClick = () => {
+    playSfx('dragon_cheer');
+    const message = emeraldOverdrive
+      ? '恢复常规灯光'
+      : '🐉 TEAM SPIRIT 绿龙应援灯效开启！';
+    onToggleEmerald();
+    setDragonBubble(message);
+    scheduleNamedTimer('dragonBubble', () => setDragonBubble(null), 2800);
+  };
+
+  const handleCreeperClick = () => {
+    playSfx('creeper_hiss');
+    setCreeperShaking(false);
+    scheduleNamedTimer('creeperShakeStart', () => setCreeperShaking(true), 10);
+    scheduleNamedTimer('creeperShakeEnd', () => setCreeperShaking(false), 450);
+
+    const batchId = ++burstIdRef.current;
+    setCreeperBlocks(
+      CREEPER_BLOCK_VECTORS.map((vec, i) => ({
+        id: batchId * 100 + i,
+        startX: 50,
+        startY: 45,
+        dx: vec.dx,
+        dy: vec.dy,
+        delay: (i % 3) * 0.03,
+        color: vec.color,
+        size: vec.size,
+      }))
+    );
+    setCreeperBubble(true);
+    scheduleNamedTimer('creeperBlocksClear', () => setCreeperBlocks([]), 950);
+    scheduleNamedTimer('creeperBubble', () => setCreeperBubble(false), 3000);
+  };
+
+  const handleGooseClick = () => {
+    playSfx('meeting_bell');
+    setGooseBouncing(false);
+    scheduleNamedTimer('gooseBounceStart', () => setGooseBouncing(true), 10);
+    scheduleNamedTimer('gooseBounceEnd', () => setGooseBouncing(false), 580);
+    setGooseBubble(true);
+    scheduleNamedTimer('gooseBubble', () => setGooseBubble(false), 3200);
+  };
+
+  const handleRepoClick = () => {
+    playSfx('repo_beep');
+    setRepoWobbling(false);
+    scheduleNamedTimer('repoWobbleStart', () => setRepoWobbling(true), 10);
+    scheduleNamedTimer('repoWobbleEnd', () => setRepoWobbling(false), 480);
+    setRepoCostKey((k) => k + 1);
+    setRepoCostActive(true);
+    setRepoBubble(true);
+    scheduleNamedTimer('repoCost', () => setRepoCostActive(false), 1050);
+    scheduleNamedTimer('repoBubble', () => setRepoBubble(false), 3000);
+  };
+
+  const handlePeakFlagClick = () => {
+    playSfx('peak_wind');
+    setPeakFlutter(false);
+    scheduleNamedTimer('peakFlutterStart', () => setPeakFlutter(true), 10);
+    scheduleNamedTimer('peakFlutterEnd', () => setPeakFlutter(false), 440);
+    setPeakBubble(true);
+    scheduleNamedTimer('peakBubble', () => setPeakBubble(false), 3000);
+  };
+
+  const handleSnowGlobeClick = () => {
+    playSfx('globe_chime');
+    setGlobeShaking(false);
+    scheduleNamedTimer('globeShakeStart', () => setGlobeShaking(true), 10);
+    scheduleNamedTimer('globeShakeEnd', () => setGlobeShaking(false), 450);
+    setGlobeSwirlKey((k) => k + 1);
+    setGlobeSwirling(true);
+    setGlobeBubble(true);
+    scheduleNamedTimer('globeSwirl', () => setGlobeSwirling(false), 1400);
+    scheduleNamedTimer('globeBubble', () => setGlobeBubble(false), 2800);
+  };
+
+  const handleFireworkCrateClick = () => {
+    playSfx('firework_launch');
+    setSalvoCount((c) => c + 1);
+  };
+
+  return (
+    <>
+      <style>{OVERLAY_KEYFRAMES}</style>
+
+      {/* =====================================================================
+          ACT 1: OUTDOORS (x: 0..480)
+         ===================================================================== */}
+
+      {/* 1. Streetlamp (shake snow specks) */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(132, 128, 28, 82)}
+        onClick={handleLampClick}
+        aria-label="路灯 · 抖落积雪"
+      >
+        {lampSnowActive && (
+          <span
+            key={lampSnowKey}
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {LAMP_SNOW_OFFSETS.map((p, idx) => {
+              const vars = {
+                '--uwo-dx': `${p.dx}px`,
+                '--uwo-dy': `${p.dy}px`,
+              } as React.CSSProperties;
+              return (
+                <span
+                  key={idx}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: `${p.x}%`,
+                    top: `${p.y}%`,
+                    width: '3px',
+                    height: '3px',
+                    backgroundColor: '#f4f7fb',
+                    boxShadow: '0 0 0 1px rgba(7, 9, 13, 0.5)',
+                    animation: `uwoSnowDrop 0.9s steps(10, end) ${p.delay}s forwards`,
+                  }}
+                />
+              );
+            })}
+          </span>
+        )}
+        <span className="world-hint">路灯 · 抖落积雪</span>
+      </button>
+
+      {/* 2. Snowball Pile */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(185, 187, 29, 24)}
+        onClick={() => {
+          playSfx('ui_click');
+          onOpenSnowballFight();
+        }}
+        aria-label="雪球堆 · 全屏打雪仗"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/snowballs.png')}
+          alt="雪球堆"
+          className="pixel-art"
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        <span className="world-hint">雪球堆 · 全屏打雪仗</span>
+      </button>
+
+      {/* 3. Live Customizable Snowman */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(224, 150, 46, 62)}
+        onClick={() => {
+          playSfx('ui_click');
+          onOpenSnowmanStudio();
+        }}
+        aria-label="大雪人 · 全屏换装（永久保留）"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <PixelSnowman outfit={snowmanOutfit} size="100%" />
+        <span className="world-hint">大雪人 · 全屏换装（永久保留）</span>
+      </button>
+
+      {/* 4. Red Mailbox */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(312, 173, 30, 38)}
+        onClick={() => {
+          playSfx('paper_open');
+          onOpenMailbox();
+        }}
+        aria-label={`信箱 · 致 ${letter.name} 的圣诞信`}
+      >
+        {!letterRead && (
+          <span
+            className="px-marker red"
+            style={{ top: '2%', right: '8%' }}
+            aria-hidden="true"
+          />
+        )}
+        <span className="world-hint">信箱 · 致 {letter.name} 的圣诞信</span>
+      </button>
+
+      {/* 5. Cabin Front Door (gentle hover guidance) */}
+      <div
+        className="world-hotspot"
+        role="note"
+        tabIndex={0}
+        aria-label="继续向右滑动进屋"
+        style={{ ...box(432, 140, 38, 62), cursor: 'e-resize' }}
+      >
+        <span className="world-hint">继续向右滑动进屋 →</span>
+      </div>
+
+      {/* =====================================================================
+          ACT 2: LIVING ROOM (x: 494..861)
+         ===================================================================== */}
+
+      {/* 6a. Fireplace Glow Overlay */}
+      <div
+        className="fire-glow-overlay"
+        aria-hidden="true"
+        style={{
+          ...box(494, 65, 160, 160),
+          opacity: fireStoked ? 0.9 : 0.35,
+        }}
+      />
+
+      {/* 6b. Clickable Brick Fireplace */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(518, 134, 80, 68), zIndex: fireBubble ? 36 : 16 }}
+        onClick={handleFireplaceClick}
+        aria-label="壁炉 · 点击添柴"
+      >
+        {fireEmbersActive && (
+          <span
+            key={fireBurstKey}
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {FIRE_EMBER_OFFSETS.map((em, idx) => {
+              const vars = {
+                '--uwo-dx': `${em.dx}px`,
+                '--uwo-dy': `${em.dy}px`,
+              } as React.CSSProperties;
+              return (
+                <span
+                  key={idx}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: `${em.x}%`,
+                    bottom: '22%',
+                    width: `${em.size}px`,
+                    height: `${em.size}px`,
+                    backgroundColor: em.color,
+                    boxShadow: '0 0 0 1px #07090d',
+                    animation: `uwoEmberRise 0.9s steps(8, end) ${em.delay}s forwards`,
+                  }}
+                />
+              );
+            })}
+          </span>
+        )}
+        {fireBubble && <span className="px-bubble">添了柴火，壁炉更旺了！</span>}
+        {!fireBubble && <span className="world-hint">壁炉 · 点击添柴</span>}
+      </button>
+
+      {/* 7. Frosted Winter Window */}
+      <div
+        style={{
+          ...box(628, 112, 100, 55),
+          position: 'absolute',
+          zIndex: 14,
+          overflow: 'hidden',
+        }}
+      >
+        <FrostedWindowCanvas onWipeSound={() => playSfx('glass_wipe')} />
+      </div>
+
+      {/* 8. 踌躇暹罗猫（刀剑笑） */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(630, 168, 33, 44), zIndex: catBubble ? 38 : 18 }}
+        onClick={handlePetCat}
+        aria-label="踌躇暹罗猫 · 刀剑笑"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/siamese_cat.png')}
+          alt="踌躇暹罗猫（刀剑笑）"
+          className={`pixel-art ${catBouncing ? 'anim-happy-bounce' : 'anim-breathe'}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        {catHeartsActive && (
+          <span
+            key={catHeartsKey}
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {[
+              { left: '30%', dx: '-10px', delay: '0s' },
+              { left: '52%', dx: '4px', delay: '0.12s' },
+              { left: '70%', dx: '12px', delay: '0.24s' },
+            ].map((h, i) => {
+              const vars = { '--uwo-dx': h.dx } as React.CSSProperties;
+              return (
+                <svg
+                  key={i}
+                  viewBox="0 0 7 6"
+                  width="11"
+                  height="9"
+                  shapeRendering="crispEdges"
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: h.left,
+                    top: '4%',
+                    animation: `uwoFloatBadge 0.95s steps(8, end) ${h.delay} forwards`,
+                  }}
+                >
+                  <rect x="1" y="0" width="2" height="1" fill="#f23f50" />
+                  <rect x="4" y="0" width="2" height="1" fill="#f23f50" />
+                  <rect x="0" y="1" width="7" height="2" fill="#d62839" />
+                  <rect x="1" y="1" width="1" height="1" fill="#f4f7fb" />
+                  <rect x="1" y="3" width="5" height="1" fill="#d62839" />
+                  <rect x="2" y="4" width="3" height="1" fill="#d62839" />
+                  <rect x="3" y="5" width="1" height="1" fill="#d62839" />
+                </svg>
+              );
+            })}
+          </span>
+        )}
+        {catBubble && (
+          <span className="px-bubble" style={{ left: '-25%', maxWidth: '200px' }}>
+            {catBubble}
+          </span>
+        )}
+        {!catBubble && <span className="world-hint">踌躇暹罗猫 · 刀剑笑</span>}
+      </button>
+
+      {/* 9. 灵魂斜眼小白狗（很一bamn） */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(684, 168, 40, 44), zIndex: dogBubble ? 38 : 18 }}
+        onClick={handlePetDog}
+        aria-label="斜眼小白狗 · 很一bamn"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/white_dog.png')}
+          alt="灵魂斜眼小白狗（很一bamn）"
+          className={`pixel-art ${dogBouncing ? 'anim-happy-bounce' : 'anim-breathe'}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        {dogSparksActive && (
+          <span
+            key={dogSparksKey}
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {[
+              { left: '26%', dx: '-12px', delay: '0s', color: '#1ee683' },
+              { left: '50%', dx: '2px', delay: '0.1s', color: '#f4f7fb' },
+              { left: '74%', dx: '12px', delay: '0.2s', color: '#1ee683' },
+            ].map((sp, i) => {
+              const vars = { '--uwo-dx': sp.dx } as React.CSSProperties;
+              return (
+                <svg
+                  key={i}
+                  viewBox="0 0 5 5"
+                  width="9"
+                  height="9"
+                  shapeRendering="crispEdges"
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: sp.left,
+                    top: '4%',
+                    animation: `uwoFloatBadge 0.95s steps(8, end) ${sp.delay} forwards`,
+                  }}
+                >
+                  <rect x="2" y="0" width="1" height="5" fill={sp.color} />
+                  <rect x="0" y="2" width="5" height="1" fill={sp.color} />
+                  <rect x="2" y="2" width="1" height="1" fill="#f4f7fb" />
+                </svg>
+              );
+            })}
+          </span>
+        )}
+        {dogBubble && (
+          <span className="px-bubble emerald" style={{ left: '125%', maxWidth: '206px' }}>
+            {dogBubble}
+          </span>
+        )}
+        {!dogBubble && <span className="world-hint green">斜眼小白狗 · 很一bamn</span>}
+      </button>
+
+      {/* 10. Vintage Gramophone */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(750, 134, 34, 66), zIndex: bgmBubbleActive ? 38 : 16 }}
+        onClick={handleGramophoneClick}
+        aria-label="留声机 · 切换背景音乐"
+      >
+        {bgmNotesActive && (
+          <span
+            key={bgmNotesKey}
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {[
+              { char: '♪', left: '34%', dx: '-10px', delay: '0s', color: '#f4f7fb' },
+              { char: '♫', left: '58%', dx: '10px', delay: '0.15s', color: '#f23f50' },
+              { char: '♪', left: '46%', dx: '-2px', delay: '0.3s', color: '#f4f7fb' },
+            ].map((n, i) => {
+              const vars = { '--uwo-dx': n.dx } as React.CSSProperties;
+              return (
+                <span
+                  key={i}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: n.left,
+                    top: '8%',
+                    color: n.color,
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    textShadow: '1px 1px 0 #07090d',
+                    animation: `uwoFloatBadge 1s steps(8, end) ${n.delay} forwards`,
+                  }}
+                >
+                  {n.char}
+                </span>
+              );
+            })}
+          </span>
+        )}
+        {bgmBubbleActive && (
+          <span className="px-bubble">♪ 背景音乐：{BGM_MODE_LABELS[bgmMode]}</span>
+        )}
+        {!bgmBubbleActive && <span className="world-hint">留声机 · 切换背景音乐</span>}
+      </button>
+
+      {/* 11. Grand Collectible Christmas Tree */}
+      <div
+        style={{
+          ...box(788, 96, 63, 118),
+          position: 'absolute',
+          zIndex: 20,
+        }}
+      >
+        <CollectibleTree
+          unlockedOrnaments={unlockedOrnaments}
+          onOpenCollectionModal={onOpenTreeCollection}
+          playSfx={playSfx}
+        />
+      </div>
+
+      {/* =====================================================================
+          ACT 3: KITCHEN (x: 875..1211)
+         ===================================================================== */}
+
+      {/* 12. Glowing Baking Oven */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(882, 115, 64, 88)}
+        onClick={() => {
+          playSfx('ui_click');
+          onOpenOven();
+        }}
+        aria-label="柴火烤箱 · 姜饼人烘焙坊"
+      >
+        <span
+          className="px-marker red"
+          style={{ top: '12%', right: '14%' }}
+          aria-hidden="true"
+        />
+        <span className="world-hint">柴火烤箱 · 姜饼人烘焙坊</span>
+      </button>
+
+      {/* 13. Steaming Hot Cocoa Mug */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(952, 148, 22, 24), zIndex: cocoaBubble ? 38 : 17 }}
+        onClick={handleCocoaClick}
+        aria-label="热可可 · 丢棉花糖"
+      >
+        {/* Piled white pixel marshmallows sitting cleanly on mug rim */}
+        {MARSHMALLOW_RIM_POSITIONS.slice(0, marshmallows).map((pos, idx) => (
+          <span
+            key={idx}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: pos.left,
+              bottom: pos.bottom,
+              width: '4px',
+              height: '4px',
+              backgroundColor: '#f4f7fb',
+              border: '1px solid #07090d',
+              pointerEvents: 'none',
+            }}
+          />
+        ))}
+        {/* Falling crisp white pixel marshmallow animation */}
+        {cocoaDropping && (
+          <span
+            key={cocoaDropKey}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '48%',
+              top: '16%',
+              width: '5px',
+              height: '5px',
+              backgroundColor: '#f4f7fb',
+              border: '1px solid #07090d',
+              pointerEvents: 'none',
+              animation: 'uwoMarshmallowPlop 0.56s steps(6, end) forwards',
+            }}
+          />
+        )}
+        {cocoaBubble && <span className="px-bubble">{cocoaBubble}</span>}
+        {!cocoaBubble && <span className="world-hint">热可可 · 丢棉花糖</span>}
+      </button>
+
+      {/* 14. Snow-White Vintage Fridge with 4 Mini 16-bit Polaroids */}
+      <div
+        role="region"
+        aria-label="复古冰箱回忆照片墙"
+        style={{
+          ...box(1104, 114, 50, 86),
+          position: 'absolute',
+          zIndex: 18,
+        }}
+      >
+        {FRIDGE_MEMORIES.slice(0, 4).map((mem, idx) => {
+          const pos = FRIDGE_POLAROID_POSITIONS[idx];
+          return (
+            <button
+              key={mem.id}
+              type="button"
+              className="world-hotspot"
+              onClick={() => {
+                playSfx('ui_click');
+                onOpenFridge(mem.id);
+              }}
+              aria-label={`回忆 · ${mem.title}`}
+              style={{
+                left: pos.left,
+                top: pos.top,
+                width: '39%',
+              }}
+            >
+              <span
+                style={{
+                  position: 'relative',
+                  display: 'block',
+                  width: '100%',
+                  backgroundColor: '#f4f7fb',
+                  border: '1px solid #07090d',
+                  padding: '2px 2px 5px 2px',
+                  boxShadow: '2px 2px 0 rgba(7, 9, 13, 0.55)',
+                  transform: `rotate(${mem.tilt}deg)`,
+                }}
+              >
+                {/* Tiny crisp square pixel magnet */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '-3px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '5px',
+                    height: '5px',
+                    backgroundColor: mem.magnetColor,
+                    border: '1px solid #07090d',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <img
+                  src={mem.image}
+                  alt={mem.title}
+                  className="pixel-art"
+                  style={{
+                    width: '100%',
+                    aspectRatio: '4 / 3',
+                    objectFit: 'cover',
+                    display: 'block',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </span>
+              <span className="world-hint">回忆 · {mem.title}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* =====================================================================
+          ACT 4: GAMING ROOM (x: 1225..1607)
+         ===================================================================== */}
+
+      {/* 15. Emerald Overdrive Overlay */}
+      {emeraldOverdrive && (
+        <div
+          className="emerald-overdrive-overlay"
+          style={box(1225, 62, 382, 166)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* 16a. Left Monitor (Valorant Aim Lab) */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(1244, 138, 48, 34)}
+        onClick={() => {
+          playSfx('ui_click');
+          onOpenAimLab();
+        }}
+        aria-label="圣诞像素练枪 · 瓦学弟机位"
+      >
+        <span
+          className="px-marker red"
+          style={{ top: '6%', right: '6%' }}
+          aria-hidden="true"
+        />
+        <span className="world-hint">圣诞像素练枪 · 瓦学弟机位</span>
+      </button>
+
+      {/* 16b. Right Monitor (CS2 Aim Lab) */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={box(1340, 138, 48, 34)}
+        onClick={() => {
+          playSfx('ui_click');
+          onOpenAimLab();
+        }}
+        aria-label="圣诞像素练枪 · CS2 机位"
+      >
+        <span
+          className="px-marker green"
+          style={{ top: '6%', right: '6%' }}
+          aria-hidden="true"
+        />
+        <span className="world-hint green">圣诞像素练枪 · CS2 机位</span>
+      </button>
+
+      {/* 17. Valorant Spike */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1303, 154, 14, 21), zIndex: spikeBubble ? 38 : 19 }}
+        onClick={handleSpikeClick}
+        aria-label="爆能器 · 点击拆包"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/spike.png')}
+          alt="爆能器"
+          className="pixel-art"
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+            animation:
+              spikePhase === 'armed'
+                ? `uwoSpikeArmed ${spikePulseSpeed}s steps(2, end) infinite`
+                : undefined,
+          }}
+        />
+        {spikeConfetti.length > 0 && (
+          <span
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {spikeConfetti.map((c) => {
+              const vars = {
+                '--uwo-dx': `${c.dx}px`,
+                '--uwo-dy': `${c.dy}px`,
+              } as React.CSSProperties;
+              return (
+                <span
+                  key={c.id}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: `${c.startX}%`,
+                    top: `${c.startY}%`,
+                    width: `${c.size}px`,
+                    height: `${c.size}px`,
+                    backgroundColor: c.color,
+                    boxShadow: '0 0 0 1px #07090d',
+                    animation: `uwoPixelBurst 0.85s steps(8, end) ${c.delay}s forwards`,
+                  }}
+                />
+              );
+            })}
+          </span>
+        )}
+        {spikeBubble && (
+          <span className="px-bubble">⚡ 0.01 秒拆包成功！刀剑笑残局绝杀！</span>
+        )}
+        {!spikeBubble && <span className="world-hint">爆能器 · 点击拆包</span>}
+      </button>
+
+      {/* 18. Built-in Team Spirit Green Dragon Wall Banner */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{
+          ...box(1352, 84, 28, 46),
+          zIndex: dragonBubble ? 38 : 17,
+        }}
+        onClick={handleDragonBannerClick}
+        aria-label="绿龙队旗 · 切换荧光绿应援灯"
+      >
+        {emeraldOverdrive && (
+          <span
+            className="px-marker green"
+            style={{ top: '4%', right: '8%' }}
+            aria-hidden="true"
+          />
+        )}
+        {dragonBubble && <span className="px-bubble emerald">{dragonBubble}</span>}
+        {!dragonBubble && (
+          <span className="world-hint green">绿龙队旗 · 切换荧光绿应援灯</span>
+        )}
+      </button>
+
+      {/* 19. CS2 Flashbang */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1408, 155, 11, 20), zIndex: 19 }}
+        onClick={onTriggerFlashbang}
+        aria-label="闪光弹 · 千万别点"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/flashbang.png')}
+          alt="闪光弹"
+          className="pixel-art"
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        <span className="world-hint">闪光弹 · 千万别点</span>
+      </button>
+
+      {/* 20. Minecraft Festive Creeper */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1483, 81, 18, 23), zIndex: creeperBubble ? 38 : 18 }}
+        onClick={handleCreeperClick}
+        aria-label="圣诞苦力怕"
+      >
+        <img
+          src={assetUrl('assets/v3/creeper.png')}
+          alt="圣诞苦力怕"
+          className={`pixel-art ${creeperShaking ? 'anim-shake' : ''}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        {creeperBlocks.length > 0 && (
+          <span
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' }}
+          >
+            {creeperBlocks.map((blk) => {
+              const vars = {
+                '--uwo-dx': `${blk.dx}px`,
+                '--uwo-dy': `${blk.dy}px`,
+              } as React.CSSProperties;
+              return (
+                <span
+                  key={blk.id}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: `${blk.startX}%`,
+                    top: `${blk.startY}%`,
+                    width: `${blk.size}px`,
+                    height: `${blk.size}px`,
+                    backgroundColor: blk.color,
+                    border: '1px solid #07090d',
+                    animation: `uwoPixelBurst 0.8s steps(7, end) ${blk.delay}s forwards`,
+                  }}
+                />
+              );
+            })}
+          </span>
+        )}
+        {creeperBubble && (
+          <span className="px-bubble">Sssss... 砰！炸出一堆圣诞礼盒！</span>
+        )}
+        {!creeperBubble && <span className="world-hint">圣诞苦力怕</span>}
+      </button>
+
+      {/* 21. Goose Goose Duck Duo */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1514, 81, 36, 23), zIndex: gooseBubble ? 38 : 18 }}
+        onClick={handleGooseClick}
+        aria-label="鹅鸭杀手办"
+      >
+        <img
+          src={assetUrl('assets/v3/goose_duck.png')}
+          alt="鹅鸭杀手办"
+          className={`pixel-art ${gooseBouncing ? 'anim-happy-bounce' : ''}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        {gooseBubble && (
+          <span className="px-bubble">🔔 紧急会议：红鸭子刚才钻客厅烟囱了！</span>
+        )}
+        {!gooseBubble && <span className="world-hint">鹅鸭杀手办</span>}
+      </button>
+
+      {/* 22. R.E.P.O. Bot with Vase */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1432, 178, 18, 36), zIndex: repoBubble ? 38 : 19 }}
+        onClick={handleRepoClick}
+        aria-label="R.E.P.O. 护宝机器人"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/repo_bot.png')}
+          alt="R.E.P.O. 护宝机器人"
+          className="pixel-art"
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+            animation: repoWobbling ? 'uwoWobble 0.45s steps(4, end)' : undefined,
+          }}
+        />
+        {repoCostActive && (
+          <span
+            key={repoCostKey}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '-6px',
+              padding: '2px 5px',
+              backgroundColor: '#07090d',
+              border: '1px solid #d62839',
+              color: '#f23f50',
+              fontFamily: 'var(--font-pixel)',
+              fontSize: '11px',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              pointerEvents: 'none',
+              animation: 'uwoFloatBadge 0.95s steps(8, end) forwards',
+            }}
+          >
+            -$500
+          </span>
+        )}
+        {repoBubble && (
+          <span className="px-bubble">轻点碰！这个青花瓷花瓶值 $5000！</span>
+        )}
+        {!repoBubble && <span className="world-hint">R.E.P.O. 护宝机器人</span>}
+      </button>
+
+      {/* 23. PEAK Summit Flag */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1562, 96, 28, 28), zIndex: peakBubble ? 38 : 18 }}
+        onClick={handlePeakFlagClick}
+        aria-label="PEAK 登顶旗"
+      >
+        <img
+          src={assetUrl('assets/v3/peak_flag.png')}
+          alt="PEAK 登顶旗"
+          className="pixel-art"
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+            animation: peakFlutter ? 'uwoWobble 0.4s steps(4, end)' : undefined,
+          }}
+        />
+        {peakBubble && (
+          <span className="px-bubble">⛰️ PEAK 极光登顶！拉紧绳子别松手！</span>
+        )}
+        {!peakBubble && <span className="world-hint">PEAK 登顶旗</span>}
+      </button>
+
+      {/* =====================================================================
+          ACT 5: ATTIC STUDY & BALCONY (x: 1621..2122)
+         ===================================================================== */}
+
+      {/* 24. Christmas Snow Globe */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1757, 145, 19, 22), zIndex: globeBubble ? 38 : 18 }}
+        onClick={handleSnowGlobeClick}
+        aria-label="圣诞水晶球 · 点击摇晃"
+      >
+        <span className="sprite-shadow" aria-hidden="true" />
+        <img
+          src={assetUrl('assets/v3/snow_globe.png')}
+          alt="圣诞水晶球"
+          className={`pixel-art ${globeShaking ? 'anim-shake' : ''}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        {globeSwirling && (
+          <span
+            key={globeSwirlKey}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: '6% 12% 28% 12%',
+              pointerEvents: 'none',
+              overflow: 'hidden',
+            }}
+          >
+            {GLOBE_SWIRL_FLAKES.map((fl, idx) => {
+              const vars = {
+                '--uwo-dx': `${fl.dx}px`,
+                '--uwo-dy': `${fl.dy}px`,
+              } as React.CSSProperties;
+              return (
+                <span
+                  key={idx}
+                  style={{
+                    ...vars,
+                    position: 'absolute',
+                    left: `${fl.x}%`,
+                    top: `${fl.y}%`,
+                    width: `${fl.size}px`,
+                    height: `${fl.size}px`,
+                    backgroundColor: '#f4f7fb',
+                    animation: `uwoGlobeSwirl 1.15s steps(8, end) ${fl.delay}s forwards`,
+                  }}
+                />
+              );
+            })}
+          </span>
+        )}
+        {globeBubble && (
+          <span className="px-bubble">摇晃水晶球，冬夜魔法已点亮</span>
+        )}
+        {!globeBubble && <span className="world-hint">圣诞水晶球 · 点击摇晃</span>}
+      </button>
+
+      {/* 25. Balcony Night Sky Fireworks */}
+      <div
+        style={{
+          ...box(1825, 0, 297, 205),
+          position: 'absolute',
+          zIndex: 12,
+          overflow: 'hidden',
+        }}
+      >
+        <BalconyFireworksCanvas
+          friendWish={letter.finaleWish}
+          fireworksLaunched={fireworksLaunched}
+          launchTrigger={salvoCount}
+          onLaunchFirework={onLaunchFirework}
+        />
+        {fireworksLaunched === 0 && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: '14%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              pointerEvents: 'none',
+              zIndex: 15,
+              color: '#f4f7fb',
+              fontFamily: 'var(--font-serif)',
+              fontSize: 'clamp(12px, 1.55vh, 16px)',
+              fontWeight: 600,
+              letterSpacing: '0.14em',
+              whiteSpace: 'nowrap',
+              textShadow: '0 2px 0 #07090d, 0 0 10px rgba(7, 9, 13, 0.95)',
+              animation: 'uwoSkyPromptFade 2.6s ease-in-out infinite',
+            }}
+          >
+            点击夜空或烟花箱，点燃圣诞烟花
+          </div>
+        )}
+      </div>
+
+      {/* 26. Red-and-Green Firework Crate */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1906, 164, 46, 38), zIndex: 20 }}
+        onClick={handleFireworkCrateClick}
+        aria-label="烟花箱 · 连发圣诞烟花"
+      >
+        <span
+          className="px-marker red"
+          style={{ top: '4%', right: '10%' }}
+          aria-hidden="true"
+        />
+        <span className="world-hint">烟花箱 · 连发圣诞烟花</span>
+      </button>
+
+      {/* 27. Brass Telescope */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1958, 122, 54, 78), zIndex: 20 }}
+        onClick={() => {
+          playSfx('ui_click');
+          onOpenChimneyDrop();
+        }}
+        aria-label="望远镜 · 全屏烟囱空投"
+      >
+        <span
+          className="px-marker"
+          style={{ top: '8%', right: '16%' }}
+          aria-hidden="true"
+        />
+        <span className="world-hint">望远镜 · 全屏烟囱空投</span>
+      </button>
+
+      {/* 28. Minimal Frameless Finale Actions in Pure Black Void Below Balcony */}
+      <div
+        style={{
+          ...box(1930, 236, 180, 26),
+          position: 'absolute',
+          zIndex: 25,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: '10px',
+        }}
+      >
+        <button
+          type="button"
+          className="px-btn crimson"
+          onClick={() => {
+            playSfx('ui_click');
+            onOpenPosterCard();
+          }}
+          style={{
+            padding: 'clamp(4px, 0.7vh, 7px) clamp(10px, 1.5vh, 16px)',
+            fontSize: 'clamp(11px, 1.45vh, 13px)',
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          纪念明信片
+        </button>
+        <button
+          type="button"
+          className="px-btn"
+          onClick={() => {
+            playSfx('ui_click');
+            onOpenLinkGenerator();
+          }}
+          style={{
+            padding: 'clamp(4px, 0.7vh, 7px) clamp(10px, 1.5vh, 16px)',
+            fontSize: 'clamp(11px, 1.45vh, 13px)',
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          定制好友链接
+        </button>
+      </div>
+    </>
+  );
+};
