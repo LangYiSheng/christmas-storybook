@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import type { FC } from 'react';
+import type { CSSProperties, FC, RefObject } from 'react';
 import type { SfxName } from '../../audio/spatialAudio';
 import { FullscreenShell } from '../fullscreen/FullscreenShell';
 
@@ -79,6 +79,95 @@ const STEPS: ReadonlyArray<{ id: Phase; code: string; label: string }> = [
 const PERFECT_MIN = 37;
 const PERFECT_MAX = 63;
 
+interface OvenHeatSpark {
+  left: number;
+  bottom: number;
+  size: number;
+  delay: number;
+  duration: number;
+  driftX: number;
+  variant: 'primary' | 'snow' | 'accent';
+}
+
+const OVEN_HEAT_SPARKS: readonly OvenHeatSpark[] = [
+  { left: 13, bottom: 16, size: 3, delay: 0.0, duration: 1.55, driftX: -6, variant: 'primary' },
+  { left: 22, bottom: 18, size: 4, delay: 0.42, duration: 1.8, driftX: 4, variant: 'snow' },
+  { left: 31, bottom: 14, size: 3, delay: 0.88, duration: 1.45, driftX: -4, variant: 'accent' },
+  { left: 39, bottom: 20, size: 3, delay: 0.22, duration: 1.7, driftX: 5, variant: 'primary' },
+  { left: 48, bottom: 15, size: 4, delay: 1.05, duration: 1.6, driftX: -3, variant: 'snow' },
+  { left: 57, bottom: 19, size: 3, delay: 0.56, duration: 1.5, driftX: 6, variant: 'accent' },
+  { left: 66, bottom: 16, size: 4, delay: 0.14, duration: 1.85, driftX: -5, variant: 'primary' },
+  { left: 75, bottom: 18, size: 3, delay: 0.74, duration: 1.48, driftX: 4, variant: 'snow' },
+  { left: 83, bottom: 15, size: 3, delay: 1.18, duration: 1.68, driftX: -6, variant: 'accent' },
+  { left: 89, bottom: 17, size: 4, delay: 0.34, duration: 1.58, driftX: 3, variant: 'primary' },
+];
+
+async function exportCookieStickerPng(
+  svgEl: SVGSVGElement | null,
+  mold: MoldId
+): Promise<boolean> {
+  if (!svgEl) return false;
+  const STICKER_SIZE = 512;
+
+  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  clone.removeAttribute('style');
+  clone.removeAttribute('class');
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('width', String(STICKER_SIZE));
+  clone.setAttribute('height', String(STICKER_SIZE));
+  clone.setAttribute('viewBox', '0 0 32 32');
+  clone.setAttribute('shape-rendering', 'crispEdges');
+
+  const svgMarkup = new XMLSerializer().serializeToString(clone);
+  const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+  const svgUrl = URL.createObjectURL(svgBlob);
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.decoding = 'async';
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Failed to load serialized cookie SVG'));
+      image.src = svgUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = STICKER_SIZE;
+    canvas.height = STICKER_SIZE;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, STICKER_SIZE, STICKER_SIZE);
+    ctx.drawImage(img, 0, 0, STICKER_SIZE, STICKER_SIZE);
+
+    const filename = `christmas_cookie_${mold}.png`;
+    const pngBlob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    });
+
+    const anchor = document.createElement('a');
+    anchor.download = filename;
+
+    if (pngBlob) {
+      const pngUrl = URL.createObjectURL(pngBlob);
+      anchor.href = pngUrl;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      window.setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+    } else {
+      anchor.href = canvas.toDataURL('image/png');
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+    }
+    return true;
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
@@ -142,6 +231,8 @@ interface PixelCookieSvgProps {
   toppings: Record<ToppingId, boolean>;
   size?: number;
   showSmoke?: boolean;
+  svgRef?: RefObject<SVGSVGElement | null>;
+  className?: string;
 }
 
 const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
@@ -151,23 +242,22 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
   toppings,
   size = 160,
   showSmoke = false,
+  svgRef,
+  className,
 }) => {
   const pal = getCookiePalette(heat, burnt);
   const showSmile = !burnt && toppings.smile;
   const showSprinkles = !burnt && toppings.sprinkles;
   const showScarf = !burnt && toppings.scarf;
   const showSnowflake = !burnt && toppings.snowflake;
+  const wrapStyle = {
+    '--gb-cookie-size': `${size}px`,
+  } as CSSProperties;
 
   return (
     <div
-      style={{
-        position: 'relative',
-        width: size,
-        height: size,
-        display: 'grid',
-        placeItems: 'center',
-        flexShrink: 0,
-      }}
+      className={className ? `gb-cookie-wrap ${className}` : 'gb-cookie-wrap'}
+      style={wrapStyle}
     >
       {showSmoke && (
         <div
@@ -196,8 +286,10 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
       )}
 
       <svg
-        width={size}
-        height={size}
+        ref={svgRef}
+        xmlns="http://www.w3.org/2000/svg"
+        width="100%"
+        height="100%"
         viewBox="0 0 32 32"
         shapeRendering="crispEdges"
         className="pixel-art"
@@ -565,11 +657,14 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
     snowflake: false,
   });
   const [shakeResult, setShakeResult] = useState<boolean>(false);
+  const [stickerStatus, setStickerStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const heatRef = useRef<number>(8);
   const rafRef = useRef<number | null>(null);
   const finishedRef = useRef<boolean>(false);
   const shakeTimerRef = useRef<number | null>(null);
+  const stickerTimerRef = useRef<number | null>(null);
+  const resultSvgRef = useRef<SVGSVGElement | null>(null);
 
   const moldMeta = MOLDS.find((m) => m.id === selectedMold) ?? MOLDS[0];
 
@@ -585,6 +680,9 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
       stopOvenLoop();
       if (shakeTimerRef.current !== null) {
         window.clearTimeout(shakeTimerRef.current);
+      }
+      if (stickerTimerRef.current !== null) {
+        window.clearTimeout(stickerTimerRef.current);
       }
     };
   }, [stopOvenLoop]);
@@ -615,6 +713,25 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
     };
   }, [phase, stopOvenLoop]);
 
+  const handleStartBaking = useCallback(() => {
+    playSfx('ui_click');
+    finishedRef.current = false;
+    heatRef.current = 8;
+    setHeat(8);
+    setStickerStatus('idle');
+    if (stickerTimerRef.current !== null) {
+      window.clearTimeout(stickerTimerRef.current);
+      stickerTimerRef.current = null;
+    }
+    setToppings({
+      smile: true,
+      sprinkles: false,
+      scarf: false,
+      snowflake: false,
+    });
+    setPhase('baking');
+  }, [playSfx]);
+
   const handlePullOut = useCallback(() => {
     if (phase !== 'baking') return;
     stopOvenLoop();
@@ -625,6 +742,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
       setOutcome('burnt');
       setBaseScore(0);
       setFinalScore(0);
+      setStickerStatus('idle');
       playSfx('oven_burn');
       setShakeResult(true);
       if (shakeTimerRef.current !== null) {
@@ -653,32 +771,74 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
     setPhase('decorate');
   }, [phase, stopOvenLoop, playSfx, onFinish]);
 
-  // Spacebar shortcut while baking
+  const handleBakeAgain = useCallback(() => {
+    playSfx('ui_click');
+    stopOvenLoop();
+    finishedRef.current = false;
+    setHeat(8);
+    setStickerStatus('idle');
+    if (stickerTimerRef.current !== null) {
+      window.clearTimeout(stickerTimerRef.current);
+      stickerTimerRef.current = null;
+    }
+    setPhase('choose');
+  }, [playSfx, stopOvenLoop]);
+
+  const handleExportSticker = useCallback(async () => {
+    if (stickerStatus === 'saving') return;
+    playSfx('ui_click');
+    setStickerStatus('saving');
+    try {
+      const ok = await exportCookieStickerPng(resultSvgRef.current, selectedMold);
+      if (ok) {
+        playSfx('oven_ding');
+        setStickerStatus('saved');
+        if (stickerTimerRef.current !== null) {
+          window.clearTimeout(stickerTimerRef.current);
+        }
+        stickerTimerRef.current = window.setTimeout(() => {
+          setStickerStatus('idle');
+        }, 2000);
+      } else {
+        setStickerStatus('idle');
+      }
+    } catch {
+      setStickerStatus('idle');
+    }
+  }, [playSfx, selectedMold, stickerStatus]);
+
+  // Clean Enter / Space shortcuts across choose, baking, and result phases (ignoring repeat)
   useEffect(() => {
-    if (phase !== 'baking') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.key === ' ') {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const isActionKey = e.code === 'Space' || e.key === ' ' || e.key === 'Enter';
+      if (!isActionKey) return;
+
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.fs-back-btn')) return;
+
+      if (phase === 'choose') {
+        e.preventDefault();
+        handleStartBaking();
+        return;
+      }
+
+      if (phase === 'baking') {
         e.preventDefault();
         handlePullOut();
+        return;
+      }
+
+      if (phase === 'result') {
+        if (target?.closest('[data-gb-action="secondary"]')) return;
+        e.preventDefault();
+        handleBakeAgain();
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, handlePullOut]);
-
-  const handleStartBaking = () => {
-    playSfx('ui_click');
-    finishedRef.current = false;
-    heatRef.current = 8;
-    setHeat(8);
-    setToppings({
-      smile: true,
-      sprinkles: false,
-      scarf: false,
-      snowflake: false,
-    });
-    setPhase('baking');
-  };
+  }, [phase, handleStartBaking, handlePullOut, handleBakeAgain]);
 
   const toggleTopping = (id: ToppingId) => {
     playSfx('ui_click');
@@ -693,20 +853,13 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
   const handleBoxComplete = () => {
     const total = baseScore + toppingBonus;
     setFinalScore(total);
+    setStickerStatus('idle');
     playSfx('oven_ding');
     if (!finishedRef.current) {
       finishedRef.current = true;
       onFinish(total, outcome === 'perfect', false);
     }
     setPhase('result');
-  };
-
-  const handleBakeAgain = () => {
-    playSfx('ui_click');
-    stopOvenLoop();
-    finishedRef.current = false;
-    setHeat(8);
-    setPhase('choose');
   };
 
   const currentZone: BakeOutcome =
@@ -759,6 +912,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
       </div>
 
       <span
+        className="gb-steps-divider"
         aria-hidden="true"
         style={{ width: 1, height: 18, background: 'var(--c-line)' }}
       />
@@ -799,14 +953,129 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
           0%, 100% { opacity: 0.55; }
           50% { opacity: 1; }
         }
+        @keyframes gbHeatSparkRise {
+          0% {
+            transform: translate(0, 0);
+            opacity: 0;
+          }
+          18% {
+            opacity: var(--gb-spark-peak, 0.88);
+          }
+          72% {
+            opacity: var(--gb-spark-mid, 0.58);
+          }
+          100% {
+            transform: translate(var(--gb-spark-dx, 0px), -148px);
+            opacity: 0;
+          }
+        }
+        @keyframes gbPerfectFramePulse {
+          0%, 100% {
+            box-shadow: inset 0 0 0 2px rgba(30, 230, 131, 0.34), 0 0 10px rgba(30, 230, 131, 0.24);
+          }
+          50% {
+            box-shadow: inset 0 0 0 4px rgba(30, 230, 131, 0.92), 0 0 20px rgba(30, 230, 131, 0.52);
+          }
+        }
+        .gb-cookie-wrap {
+          position: relative;
+          width: var(--gb-cookie-mobile-size, var(--gb-cookie-size, 160px));
+          height: var(--gb-cookie-mobile-size, var(--gb-cookie-size, 160px));
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+        }
+        .gb-stage-root {
+          flex: 1;
+          min-height: 0;
+          width: 100%;
+          background: #07090d;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          position: relative;
+          overflow-y: auto;
+          overflow-x: hidden;
+        }
+        .gb-phase-inner {
+          width: 100%;
+          margin: auto 0;
+          padding: 28px 24px 36px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+        .gb-result-screen {
+          flex: 1;
+          width: 100%;
+          min-height: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 28px 24px 36px;
+          text-align: center;
+        }
+        .gb-result-inner {
+          margin: auto 0;
+          width: 100%;
+          max-width: 760px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 22px;
+        }
+        .gb-result-actions {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin-top: 6px;
+          width: 100%;
+        }
         .gb-smoke-puff {
           position: absolute;
           background: rgba(244, 247, 251, 0.78);
           box-shadow: 4px -4px 0 rgba(144, 156, 176, 0.42);
           animation: gbSmokeRise 1.75s steps(8, end) infinite;
         }
+        .gb-heat-spark {
+          position: absolute;
+          pointer-events: none;
+          animation-name: gbHeatSparkRise;
+          animation-timing-function: steps(8, end);
+          animation-iteration-count: infinite;
+        }
+        .gb-oven-cavity.perfect-pulse {
+          animation: gbPerfectFramePulse 0.72s steps(2, end) infinite;
+        }
         .gb-coil-bar {
           animation: gbCoilPulse 1.1s steps(2, end) infinite;
+        }
+        .gb-oven-frame {
+          position: relative;
+          width: min(580px, 88vw);
+          height: clamp(224px, 35vh, 316px);
+          border: 2px solid #f4f7fb;
+          padding: 10px;
+          background: #0b0e14;
+          cursor: pointer;
+        }
+        .gb-rail-labels {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          font-family: var(--font-pixel);
+          font-size: 10px;
+          letter-spacing: 0.1em;
+          line-height: 1.2;
+        }
+        .gb-decorate-stage {
+          width: 264px;
+          height: 248px;
+          display: grid;
+          place-items: center;
         }
         .gb-mold-grid {
           display: grid;
@@ -874,7 +1143,8 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
           box-shadow: inset 0 2px 0 #1ee683, inset 0 -2px 0 #1ee683;
         }
         @media (max-width: 760px) {
-          .gb-steps-hud {
+          .gb-steps-hud,
+          .gb-steps-divider {
             display: none !important;
           }
           .gb-mold-grid {
@@ -897,32 +1167,73 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
             border-right: none;
           }
         }
+        @media (max-width: 640px) {
+          .gb-phase-inner {
+            padding: 18px 14px 28px;
+          }
+          .gb-result-screen {
+            padding: 20px 16px 30px;
+          }
+          .gb-result-inner {
+            gap: 16px;
+          }
+          .gb-cookie-choose {
+            --gb-cookie-mobile-size: 92px;
+          }
+          .gb-cookie-oven {
+            --gb-cookie-mobile-size: 132px;
+          }
+          .gb-cookie-decorate {
+            --gb-cookie-mobile-size: 158px;
+          }
+          .gb-cookie-result {
+            --gb-cookie-mobile-size: 164px;
+          }
+          .gb-mold-grid {
+            width: min(100%, 362px);
+          }
+          .gb-mold-btn {
+            gap: 8px;
+            padding: 14px 8px;
+          }
+          .gb-oven-frame {
+            width: min(100%, 362px);
+            height: 204px;
+            padding: 8px;
+          }
+          .gb-rail-labels {
+            font-size: 8.5px;
+            letter-spacing: 0.03em;
+          }
+          .gb-decorate-stage {
+            width: 196px;
+            height: 178px;
+          }
+          .gb-topping-grid {
+            width: min(100%, 362px);
+          }
+          .gb-topping-btn {
+            padding: 14px 8px;
+            gap: 6px;
+          }
+          .gb-result-actions {
+            gap: 10px;
+          }
+          .gb-result-actions .px-btn {
+            padding: 11px 18px !important;
+            font-size: 13.5px !important;
+            letter-spacing: 0.08em !important;
+          }
+        }
       `}</style>
 
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          width: '100%',
-          background: '#07090d',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '28px 24px 36px',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="gb-stage-root">
         {/* ==================== PHASE 1: CHOOSE MOLD ==================== */}
         {phase === 'choose' && (
           <div
+            className="gb-phase-inner"
             style={{
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 34,
+              gap: 'clamp(18px, 3.2vh, 34px)',
             }}
           >
             <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -939,7 +1250,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
               <h3
                 style={{
                   margin: 0,
-                  fontSize: 'clamp(22px, 2.8vw, 32px)',
+                  fontSize: 'clamp(20px, 2.8vw, 32px)',
                   fontWeight: 700,
                   letterSpacing: '0.16em',
                   color: '#f4f7fb',
@@ -1000,12 +1311,13 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                         snowflake: false,
                       }}
                       size={136}
+                      className="gb-cookie-choose"
                     />
 
                     <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <span
                         style={{
-                          fontSize: 16,
+                          fontSize: 'clamp(14px, 1.8vw, 16px)',
                           fontWeight: 700,
                           letterSpacing: '0.1em',
                           color: isSelected ? '#f4f7fb' : 'rgba(244, 247, 251, 0.78)',
@@ -1013,7 +1325,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                       >
                         {mold.name}
                       </span>
-                      <span style={{ fontSize: 12, color: 'var(--c-mist)', letterSpacing: '0.04em' }}>
+                      <span style={{ fontSize: 11.5, color: 'var(--c-mist)', letterSpacing: '0.04em' }}>
                         {mold.tagline}
                       </span>
                     </div>
@@ -1022,7 +1334,15 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
               })}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 12,
+                textAlign: 'center',
+              }}
+            >
               <button
                 type="button"
                 className="px-btn crimson"
@@ -1034,12 +1354,14 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
               <span
                 style={{
                   fontFamily: 'var(--font-pixel)',
-                  fontSize: 11,
+                  fontSize: 10.5,
                   color: 'var(--c-mist)',
-                  letterSpacing: '0.1em',
+                  letterSpacing: '0.08em',
+                  lineHeight: 1.5,
+                  maxWidth: '92vw',
                 }}
               >
-                PERFECT ZONE UNLOCKS ORNAMENT · SCORCH ZONE TRIGGERS EASTER EGG
+                SPACE / ENTER START · PERFECT ZONE UNLOCKS ORNAMENT · SCORCH ZONE TRIGGERS EASTER EGG
               </span>
             </div>
           </div>
@@ -1048,21 +1370,20 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
         {/* ==================== PHASE 2: BAKING OVEN & HEAT RAIL ==================== */}
         {phase === 'baking' && (
           <div
+            className="gb-phase-inner"
             style={{
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 28,
+              gap: 'clamp(16px, 2.8vh, 28px)',
             }}
           >
             {/* Telemetry header above oven */}
             <div
               style={{
-                width: 'min(580px, 88vw)',
+                width: 'min(580px, 92vw)',
                 display: 'flex',
                 alignItems: 'baseline',
                 justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
                 borderBottom: '1px solid var(--c-line)',
                 paddingBottom: 10,
               }}
@@ -1085,8 +1406,8 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                 <span
                   style={{
                     fontFamily: 'var(--font-pixel)',
-                    fontSize: 12,
-                    letterSpacing: '0.14em',
+                    fontSize: 'clamp(10.5px, 1.5vw, 12px)',
+                    letterSpacing: '0.12em',
                     color:
                       currentZone === 'perfect'
                         ? '#1ee683'
@@ -1121,26 +1442,38 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
             </div>
 
             {/* Huge Dramatic Centered Pixel Oven Window */}
-            <div
-              onClick={handlePullOut}
-              style={{
-                position: 'relative',
-                width: 'min(580px, 88vw)',
-                height: 'clamp(224px, 35vh, 316px)',
-                border: '2px solid #f4f7fb',
-                padding: 10,
-                background: '#0b0e14',
-                cursor: 'pointer',
-              }}
-            >
+            <div className="gb-oven-frame" onClick={handlePullOut}>
               {/* Crisp pixel rivets on outer frame */}
-              <span style={{ position: 'absolute', top: 3, left: 3, width: 4, height: 4, background: '#f4f7fb' }} />
-              <span style={{ position: 'absolute', top: 3, right: 3, width: 4, height: 4, background: '#f4f7fb' }} />
-              <span style={{ position: 'absolute', bottom: 3, left: 3, width: 4, height: 4, background: '#f4f7fb' }} />
-              <span style={{ position: 'absolute', bottom: 3, right: 3, width: 4, height: 4, background: '#f4f7fb' }} />
+              {(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const).map((pos) => {
+                const rivetColor =
+                  currentZone === 'perfect'
+                    ? '#1ee683'
+                    : currentZone === 'burnt'
+                      ? '#f23f50'
+                      : '#f4f7fb';
+                return (
+                  <span
+                    key={pos}
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: pos.startsWith('top') ? 3 : undefined,
+                      bottom: pos.startsWith('bottom') ? 3 : undefined,
+                      left: pos.endsWith('left') ? 3 : undefined,
+                      right: pos.endsWith('right') ? 3 : undefined,
+                      width: 4,
+                      height: 4,
+                      background: rivetColor,
+                    }}
+                  />
+                );
+              })}
 
               {/* Inner red/emerald crisp 2px oven glass cavity */}
               <div
+                className={
+                  currentZone === 'perfect' ? 'gb-oven-cavity perfect-pulse' : 'gb-oven-cavity'
+                }
                 style={{
                   position: 'relative',
                   width: '100%',
@@ -1156,7 +1489,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                     currentZone === 'burnt'
                       ? 'radial-gradient(circle at 50% 55%, rgba(214, 40, 57, 0.28) 0%, #07090d 76%)'
                       : currentZone === 'perfect'
-                        ? 'radial-gradient(circle at 50% 55%, rgba(30, 230, 131, 0.16) 0%, #07090d 76%)'
+                        ? 'radial-gradient(circle at 50% 55%, rgba(30, 230, 131, 0.18) 0%, #07090d 76%)'
                         : 'radial-gradient(circle at 50% 55%, rgba(214, 40, 57, 0.12) 0%, #07090d 76%)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -1165,6 +1498,125 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                   overflow: 'hidden',
                 }}
               >
+                {/* Live Rising Pixel Heat Sparks */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    pointerEvents: 'none',
+                    zIndex: 1,
+                  }}
+                >
+                  {OVEN_HEAT_SPARKS.map((spark, idx) => {
+                    const sparkColor =
+                      currentZone === 'perfect'
+                        ? spark.variant === 'snow'
+                          ? '#f4f7fb'
+                          : '#1ee683'
+                        : spark.variant === 'snow'
+                          ? '#f4f7fb'
+                          : '#f23f50';
+                    const peakOpacity =
+                      currentZone === 'perfect'
+                        ? 0.95
+                        : currentZone === 'burnt'
+                          ? 0.92
+                          : 0.52 + (heat / 100) * 0.28;
+                    const sparkStyle = {
+                      left: `${spark.left}%`,
+                      bottom: `${spark.bottom}px`,
+                      width: `${spark.size}px`,
+                      height: `${spark.size}px`,
+                      backgroundColor: sparkColor,
+                      boxShadow:
+                        currentZone === 'perfect'
+                          ? `0 0 6px ${sparkColor}`
+                          : '0 0 0 1px rgba(7, 9, 13, 0.55)',
+                      animationDelay: `${spark.delay}s`,
+                      animationDuration: `${currentZone === 'burnt' ? spark.duration * 0.78 : spark.duration}s`,
+                      '--gb-spark-dx': `${spark.driftX}px`,
+                      '--gb-spark-peak': String(peakOpacity),
+                      '--gb-spark-mid': String((peakOpacity * 0.62).toFixed(2)),
+                    } as CSSProperties;
+                    return <span key={idx} className="gb-heat-spark" style={sparkStyle} />;
+                  })}
+                </div>
+
+                {/* Crisp Emerald Sweet-Spot Corner Brackets & Badge */}
+                {currentZone === 'perfect' && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 8,
+                      pointerEvents: 'none',
+                      zIndex: 3,
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: 10,
+                        height: 10,
+                        borderTop: '2px solid #1ee683',
+                        borderLeft: '2px solid #1ee683',
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        width: 10,
+                        height: 10,
+                        borderTop: '2px solid #1ee683',
+                        borderRight: '2px solid #1ee683',
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: 0,
+                        left: 0,
+                        width: 10,
+                        height: 10,
+                        borderBottom: '2px solid #1ee683',
+                        borderLeft: '2px solid #1ee683',
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: 0,
+                        right: 0,
+                        width: 10,
+                        height: 10,
+                        borderBottom: '2px solid #1ee683',
+                        borderRight: '2px solid #1ee683',
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        right: 6,
+                        bottom: 18,
+                        padding: '2px 6px',
+                        background: '#07090d',
+                        border: '1px solid #1ee683',
+                        color: '#1ee683',
+                        fontFamily: 'var(--font-pixel)',
+                        fontSize: 9,
+                        letterSpacing: '0.12em',
+                      }}
+                    >
+                      SWEET SPOT
+                    </span>
+                  </div>
+                )}
+
                 {/* Top pixel heating coils */}
                 <div
                   className="gb-coil-bar"
@@ -1178,13 +1630,19 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                     display: 'grid',
                     gridTemplateColumns: 'repeat(12, 1fr)',
                     gap: 8,
+                    zIndex: 2,
                   }}
                 >
                   {Array.from({ length: 12 }).map((_, i) => (
                     <span
                       key={i}
                       style={{
-                        background: currentZone === 'burnt' ? '#f23f50' : '#d62839',
+                        background:
+                          currentZone === 'perfect'
+                            ? '#1ee683'
+                            : currentZone === 'burnt'
+                              ? '#f23f50'
+                              : '#d62839',
                         opacity: 0.45 + (heat / 100) * 0.55,
                       }}
                     />
@@ -1210,6 +1668,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                       snowflake: false,
                     }}
                     size={184}
+                    className="gb-cookie-oven"
                     showSmoke={heat >= PERFECT_MAX + 6}
                   />
                 </div>
@@ -1225,6 +1684,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                     height: 4,
                     background: '#222938',
                     borderTop: '2px solid rgba(244, 247, 251, 0.25)',
+                    zIndex: 2,
                   }}
                 />
 
@@ -1241,13 +1701,19 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                     display: 'grid',
                     gridTemplateColumns: 'repeat(12, 1fr)',
                     gap: 8,
+                    zIndex: 2,
                   }}
                 >
                   {Array.from({ length: 12 }).map((_, i) => (
                     <span
                       key={i}
                       style={{
-                        background: currentZone === 'burnt' ? '#f23f50' : '#d62839',
+                        background:
+                          currentZone === 'perfect'
+                            ? '#1ee683'
+                            : currentZone === 'burnt'
+                              ? '#f23f50'
+                              : '#d62839',
                         opacity: 0.35 + (heat / 100) * 0.65,
                       }}
                     />
@@ -1257,32 +1723,11 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
             </div>
 
             {/* Wide Fullscreen Horizontal Heat Rail */}
-            <div style={{ width: 'min(880px, 90vw)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div
-                style={{
-                  position: 'relative',
-                  height: 16,
-                  fontFamily: 'var(--font-pixel)',
-                  fontSize: 10,
-                  letterSpacing: '0.1em',
-                }}
-              >
-                <span style={{ position: 'absolute', left: 0, color: '#909cb0' }}>
-                  SLATE // UNBAKED
-                </span>
-                <span
-                  style={{
-                    position: 'absolute',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    color: '#1ee683',
-                  }}
-                >
-                  PERFECT ZONE
-                </span>
-                <span style={{ position: 'absolute', right: 0, color: '#f23f50' }}>
-                  SCORCH // CHARCOAL
-                </span>
+            <div style={{ width: 'min(880px, 92vw)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="gb-rail-labels">
+                <span style={{ color: '#909cb0', textAlign: 'left' }}>SLATE // UNBAKED</span>
+                <span style={{ color: '#1ee683', textAlign: 'center' }}>PERFECT ZONE</span>
+                <span style={{ color: '#f23f50', textAlign: 'right' }}>SCORCH // CHARCOAL</span>
               </div>
 
               <div
@@ -1369,12 +1814,13 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
               className={`px-btn ${currentZone === 'perfect' ? 'emerald' : 'crimson'}`}
               onClick={handlePullOut}
               style={{
-                padding: '15px 46px',
-                fontSize: 16,
-                letterSpacing: '0.14em',
+                padding: '14px 36px',
+                fontSize: 'clamp(14px, 2vw, 16px)',
+                letterSpacing: '0.12em',
+                maxWidth: '92vw',
               }}
             >
-              按 SPACE 或点击立刻出炉
+              按 SPACE / ENTER 或点击立刻出炉
             </button>
           </div>
         )}
@@ -1382,20 +1828,17 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
         {/* ==================== PHASE 3: DECORATE ==================== */}
         {phase === 'decorate' && (
           <div
+            className="gb-phase-inner"
             style={{
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 28,
+              gap: 'clamp(16px, 2.8vh, 28px)',
             }}
           >
             <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span
                 style={{
                   fontFamily: 'var(--font-pixel)',
-                  fontSize: 12,
-                  letterSpacing: '0.18em',
+                  fontSize: 'clamp(10.5px, 1.5vw, 12px)',
+                  letterSpacing: '0.16em',
                   color: outcome === 'perfect' ? '#1ee683' : '#909cb0',
                 }}
               >
@@ -1406,7 +1849,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
               <h3
                 style={{
                   margin: 0,
-                  fontSize: 'clamp(20px, 2.5vw, 28px)',
+                  fontSize: 'clamp(19px, 2.5vw, 28px)',
                   fontWeight: 700,
                   letterSpacing: '0.14em',
                   color: '#f4f7fb',
@@ -1418,11 +1861,8 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
 
             {/* Giant Cookie Center Stage */}
             <div
+              className="gb-decorate-stage"
               style={{
-                width: 264,
-                height: 248,
-                display: 'grid',
-                placeItems: 'center',
                 background:
                   outcome === 'perfect'
                     ? 'radial-gradient(circle, rgba(30, 230, 131, 0.14) 0%, transparent 68%)'
@@ -1435,6 +1875,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                 burnt={false}
                 toppings={toppings}
                 size={224}
+                className="gb-cookie-decorate"
               />
             </div>
 
@@ -1450,7 +1891,7 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                     className={`gb-topping-btn${active ? ' active' : ''}`}
                     onClick={() => toggleTopping(item.id)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span
                         aria-hidden="true"
                         style={{
@@ -1459,9 +1900,16 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
                           background: active ? item.swatch : 'transparent',
                           border: `2px solid ${active ? item.swatch : 'rgba(244, 247, 251, 0.35)'}`,
                           display: 'inline-block',
+                          flexShrink: 0,
                         }}
                       />
-                      <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '0.08em' }}>
+                      <span
+                        style={{
+                          fontSize: 'clamp(13.5px, 1.8vw, 15px)',
+                          fontWeight: 700,
+                          letterSpacing: '0.06em',
+                        }}
+                      >
                         {item.label}
                       </span>
                     </div>
@@ -1494,201 +1942,231 @@ export const GingerbreadModal: FC<GingerbreadModalProps> = ({
         {/* ==================== PHASE 4: RESULT (BURNT EASTER EGG OR BAKED) ==================== */}
         {phase === 'result' && outcome === 'burnt' && (
           <div
-            className={shakeResult ? 'anim-shake' : undefined}
+            className={`gb-result-screen${shakeResult ? ' anim-shake' : ''}`}
             style={{
-              position: 'absolute',
-              inset: 0,
               background:
                 'radial-gradient(circle at 50% 42%, rgba(214, 40, 57, 0.2) 0%, rgba(16, 20, 28, 0.55) 38%, #07090d 74%)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 24,
-              padding: '28px 24px',
-              textAlign: 'center',
             }}
           >
-            <span
-              style={{
-                fontFamily: 'var(--font-pixel)',
-                fontSize: 12,
-                letterSpacing: '0.24em',
-                color: '#f23f50',
-                borderBottom: '2px solid #d62839',
-                paddingBottom: 6,
-              }}
-            >
-              HIDDEN EASTER EGG // CHARCOAL COOKIE
-            </span>
-
-            <PixelCookieSvg
-              mold={selectedMold}
-              heat={96}
-              burnt
-              toppings={{
-                smile: false,
-                sprinkles: false,
-                scarf: false,
-                snowflake: false,
-              }}
-              size={236}
-              showSmoke
-            />
-
-            <p
-              style={{
-                margin: 0,
-                maxWidth: 680,
-                fontSize: 'clamp(22px, 3vw, 32px)',
-                fontWeight: 700,
-                lineHeight: 1.5,
-                letterSpacing: '0.08em',
-                color: '#f4f7fb',
-              }}
-            >
-              “它烤成了一块委屈的
-              <span style={{ color: '#f23f50' }}>黑炭姜饼</span>
-              … 连客厅里的小狗闻了都扭头就跑！”
-            </p>
-
-            <span
-              style={{
-                fontSize: 13,
-                color: 'var(--c-mist)',
-                letterSpacing: '0.08em',
-              }}
-            >
-              已触发隐藏彩蛋记录 · 下次试着在翡翠绿区出炉解锁圣诞树挂饰
-            </span>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 8 }}>
-              <button
-                type="button"
-                className="px-btn crimson"
-                onClick={handleBakeAgain}
-                style={{ padding: '13px 38px', fontSize: 15 }}
+            <div className="gb-result-inner">
+              <span
+                style={{
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 'clamp(10.5px, 1.5vw, 12px)',
+                  letterSpacing: '0.2em',
+                  color: '#f23f50',
+                  borderBottom: '2px solid #d62839',
+                  paddingBottom: 6,
+                }}
               >
-                再烤一炉
-              </button>
-              <button
-                type="button"
-                className="px-btn ghost"
-                onClick={onClose}
-                style={{ padding: '13px 34px', fontSize: 15 }}
+                HIDDEN EASTER EGG // CHARCOAL COOKIE
+              </span>
+
+              <PixelCookieSvg
+                mold={selectedMold}
+                heat={96}
+                burnt
+                toppings={{
+                  smile: false,
+                  sprinkles: false,
+                  scarf: false,
+                  snowflake: false,
+                }}
+                size={236}
+                className="gb-cookie-result"
+                svgRef={resultSvgRef}
+                showSmoke
+              />
+
+              <p
+                style={{
+                  margin: 0,
+                  maxWidth: 680,
+                  fontSize: 'clamp(18px, 3vw, 30px)',
+                  fontWeight: 700,
+                  lineHeight: 1.5,
+                  letterSpacing: '0.08em',
+                  color: '#f4f7fb',
+                }}
               >
-                回到厨房
-              </button>
+                “它烤成了一块委屈的
+                <span style={{ color: '#f23f50' }}>黑炭姜饼</span>
+                … 连客厅里的小狗闻了都扭头就跑！”
+              </p>
+
+              <span
+                style={{
+                  fontSize: 13,
+                  color: 'var(--c-mist)',
+                  letterSpacing: '0.06em',
+                  lineHeight: 1.6,
+                }}
+              >
+                已触发隐藏彩蛋记录 · 下次试着在翡翠绿区出炉解锁圣诞树挂饰
+              </span>
+
+              <div className="gb-result-actions">
+                <button
+                  type="button"
+                  data-gb-action="secondary"
+                  className="px-btn emerald"
+                  disabled={stickerStatus === 'saving'}
+                  onClick={(e) => {
+                    if (e.detail > 0) e.currentTarget.blur();
+                    void handleExportSticker();
+                  }}
+                  style={{ padding: '13px 26px', fontSize: 14.5, letterSpacing: '0.1em' }}
+                >
+                  {stickerStatus === 'saving'
+                    ? '导出贴纸中…'
+                    : stickerStatus === 'saved'
+                      ? '✓ 已保存 512×512 贴纸'
+                      : '下载像素饼干贴纸 (PNG)'}
+                </button>
+                <button
+                  type="button"
+                  className="px-btn crimson"
+                  onClick={handleBakeAgain}
+                  style={{ padding: '13px 34px', fontSize: 15 }}
+                >
+                  再烤一炉
+                </button>
+                <button
+                  type="button"
+                  data-gb-action="secondary"
+                  className="px-btn ghost"
+                  onClick={onClose}
+                  style={{ padding: '13px 30px', fontSize: 15 }}
+                >
+                  回到厨房
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {phase === 'result' && outcome !== 'burnt' && (
           <div
+            className="gb-result-screen"
             style={{
-              position: 'absolute',
-              inset: 0,
               background:
                 outcome === 'perfect'
                   ? 'radial-gradient(circle at 50% 40%, rgba(30, 230, 131, 0.14) 0%, #07090d 68%)'
                   : 'radial-gradient(circle at 50% 40%, rgba(244, 247, 251, 0.08) 0%, #07090d 68%)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 22,
-              padding: '28px 24px',
-              textAlign: 'center',
             }}
           >
-            <span
-              style={{
-                fontFamily: 'var(--font-pixel)',
-                fontSize: 12,
-                letterSpacing: '0.22em',
-                color: outcome === 'perfect' ? '#1ee683' : '#909cb0',
-              }}
-            >
-              {outcome === 'perfect' ? 'PERFECT GIFT BOX // 完美出炉' : 'WARM GIFT BOX // 柔和出炉'}
-            </span>
-
-            <PixelCookieSvg
-              mold={selectedMold}
-              heat={bakedHeat}
-              burnt={false}
-              toppings={toppings}
-              size={224}
-            />
-
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
+            <div className="gb-result-inner">
               <span
                 style={{
                   fontFamily: 'var(--font-pixel)',
-                  fontSize: 'clamp(36px, 5vw, 52px)',
-                  color: outcome === 'perfect' ? '#1ee683' : '#f4f7fb',
-                  lineHeight: 1,
+                  fontSize: 'clamp(10.5px, 1.5vw, 12px)',
+                  letterSpacing: '0.2em',
+                  color: outcome === 'perfect' ? '#1ee683' : '#909cb0',
                 }}
               >
-                {finalScore}
+                {outcome === 'perfect' ? 'PERFECT GIFT BOX // 完美出炉' : 'WARM GIFT BOX // 柔和出炉'}
               </span>
-              <span
+
+              <PixelCookieSvg
+                mold={selectedMold}
+                heat={bakedHeat}
+                burnt={false}
+                toppings={toppings}
+                size={224}
+                className="gb-cookie-result"
+                svgRef={resultSvgRef}
+              />
+
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: 'clamp(34px, 5vw, 52px)',
+                    color: outcome === 'perfect' ? '#1ee683' : '#f4f7fb',
+                    lineHeight: 1,
+                  }}
+                >
+                  {finalScore}
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: 14,
+                    color: 'var(--c-mist)',
+                    letterSpacing: '0.12em',
+                  }}
+                >
+                  PTS
+                </span>
+              </div>
+
+              <p
                 style={{
-                  fontFamily: 'var(--font-pixel)',
-                  fontSize: 14,
-                  color: 'var(--c-mist)',
-                  letterSpacing: '0.12em',
+                  margin: 0,
+                  maxWidth: 540,
+                  fontSize: 'clamp(13.5px, 1.8vw, 15px)',
+                  lineHeight: 1.7,
+                  color: 'rgba(244, 247, 251, 0.88)',
+                  letterSpacing: '0.05em',
                 }}
               >
-                PTS
-              </span>
-            </div>
+                {outcome === 'perfect'
+                  ? moldMeta.perfectNote
+                  : `${moldMeta.name}烤得软糯清甜，但还没达到酥脆焦香的黄金临界点。`}
+              </p>
 
-            <p
-              style={{
-                margin: 0,
-                maxWidth: 540,
-                fontSize: 15,
-                lineHeight: 1.7,
-                color: 'rgba(244, 247, 251, 0.88)',
-                letterSpacing: '0.05em',
-              }}
-            >
-              {outcome === 'perfect'
-                ? moldMeta.perfectNote
-                : `${moldMeta.name}烤得软糯清甜，但还没达到酥脆焦香的黄金临界点。`}
-            </p>
-
-            <div
-              style={{
-                borderLeft: `3px solid ${outcome === 'perfect' ? '#1ee683' : 'var(--c-mist)'}`,
-                padding: '6px 16px',
-                fontSize: 13,
-                letterSpacing: '0.06em',
-                color: outcome === 'perfect' ? '#1ee683' : 'var(--c-mist)',
-              }}
-            >
-              {outcome === 'perfect'
-                ? '已解锁圣诞树挂饰「糖霜姜饼人」 · 已挂至客厅圣诞树'
-                : '提示：让白色指针停在翡翠绿区出炉即可解锁「糖霜姜饼人挂饰」'}
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 8 }}>
-              <button
-                type="button"
-                className="px-btn crimson"
-                onClick={handleBakeAgain}
-                style={{ padding: '13px 38px', fontSize: 15 }}
+              <div
+                style={{
+                  borderLeft: `3px solid ${outcome === 'perfect' ? '#1ee683' : 'var(--c-mist)'}`,
+                  padding: '6px 14px',
+                  fontSize: 12.5,
+                  letterSpacing: '0.06em',
+                  lineHeight: 1.55,
+                  textAlign: 'left',
+                  color: outcome === 'perfect' ? '#1ee683' : 'var(--c-mist)',
+                }}
               >
-                再烤一炉
-              </button>
-              <button
-                type="button"
-                className="px-btn ghost"
-                onClick={onClose}
-                style={{ padding: '13px 34px', fontSize: 15 }}
-              >
-                回到厨房
-              </button>
+                {outcome === 'perfect'
+                  ? '已解锁圣诞树挂饰「糖霜姜饼人」 · 已挂至客厅圣诞树'
+                  : '提示：让白色指针停在翡翠绿区出炉即可解锁「糖霜姜饼人挂饰」'}
+              </div>
+
+              <div className="gb-result-actions">
+                <button
+                  type="button"
+                  data-gb-action="secondary"
+                  className="px-btn emerald"
+                  disabled={stickerStatus === 'saving'}
+                  onClick={(e) => {
+                    if (e.detail > 0) e.currentTarget.blur();
+                    void handleExportSticker();
+                  }}
+                  style={{ padding: '13px 26px', fontSize: 14.5, letterSpacing: '0.1em' }}
+                >
+                  {stickerStatus === 'saving'
+                    ? '导出贴纸中…'
+                    : stickerStatus === 'saved'
+                      ? '✓ 已保存 512×512 贴纸'
+                      : '下载像素饼干贴纸 (PNG)'}
+                </button>
+                <button
+                  type="button"
+                  className="px-btn crimson"
+                  onClick={handleBakeAgain}
+                  style={{ padding: '13px 34px', fontSize: 15 }}
+                >
+                  再烤一炉
+                </button>
+                <button
+                  type="button"
+                  data-gb-action="secondary"
+                  className="px-btn ghost"
+                  onClick={onClose}
+                  style={{ padding: '13px 30px', fontSize: 15 }}
+                >
+                  回到厨房
+                </button>
+              </div>
             </div>
           </div>
         )}

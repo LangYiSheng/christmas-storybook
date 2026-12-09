@@ -59,6 +59,15 @@ interface FloatingText {
   maxLife: number;
 }
 
+interface TapPing {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  hit: boolean;
+  hitColor: string;
+}
+
 interface SnowSpeck {
   x: number;
   y: number;
@@ -78,6 +87,7 @@ interface HudStats {
 }
 
 const ROUND_SECONDS = 30;
+const OVERTIME_SECONDS = 7;
 const UNLOCK_SCORE = 120;
 
 function getComboMultiplier(streak: number): number {
@@ -166,6 +176,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   playSfx,
 }) => {
   const [phase, setPhase] = useState<GamePhase>('ready');
+  const [prevBest, setPrevBest] = useState<number>(highScore);
   const [hud, setHud] = useState<HudStats>({
     timeLeft: ROUND_SECONDS,
     score: 0,
@@ -181,6 +192,8 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   const rafRef = useRef<number | null>(null);
   const phaseRef = useRef<GamePhase>('ready');
   const finishedRef = useRef<boolean>(false);
+  const highScoreRef = useRef<number>(highScore);
+  const prevBestRef = useRef<number>(highScore);
 
   const playSfxRef = useRef(playSfx);
   const onFinishRef = useRef(onFinish);
@@ -188,7 +201,8 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   useEffect(() => {
     playSfxRef.current = playSfx;
     onFinishRef.current = onFinish;
-  }, [playSfx, onFinish]);
+    highScoreRef.current = highScore;
+  }, [playSfx, onFinish, highScore]);
 
   const simRef = useRef({
     timeLeft: ROUND_SECONDS,
@@ -202,11 +216,13 @@ export const AimLabModal: FC<AimLabModalProps> = ({
     particles: [] as Particle[],
     boxes: [] as ShockBox[],
     popups: [] as FloatingText[],
+    tapPings: [] as TapPing[],
     snow: createSnowSpecks(56, 1024, 600),
     cursorX: 512,
     cursorY: 300,
     cursorInside: false,
     recoil: 0,
+    shake: 0,
     muzzleFlash: 0,
     hitMarkerAlpha: 0,
     hitMarkerColor: '#1ee683',
@@ -273,6 +289,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   const maintainTargets = useCallback(
     (dt: number) => {
       const sim = simRef.current;
+      const isOvertime = sim.timeLeft <= OVERTIME_SECONDS;
       const coreTargets = sim.targets.filter((t) => t.kind !== 'diamond');
       const targetCoreCount = sizeRef.current.w >= 1120 ? 4 : 3;
 
@@ -285,7 +302,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         } else if (crimsonCount === 0) {
           nextKind = 'crimson';
         } else {
-          nextKind = Math.random() < 0.44 ? 'emerald' : 'crimson';
+          nextKind = Math.random() < (isOvertime ? 0.52 : 0.44) ? 'emerald' : 'crimson';
         }
         const created = spawnTarget(nextKind);
         sim.targets.push(created);
@@ -294,10 +311,15 @@ export const AimLabModal: FC<AimLabModalProps> = ({
 
       const hasDiamond = sim.targets.some((t) => t.kind === 'diamond');
       if (!hasDiamond) {
-        sim.diamondCooldown -= dt;
+        if (isOvertime && sim.diamondCooldown > 1.35) {
+          sim.diamondCooldown = 1.35;
+        }
+        sim.diamondCooldown -= dt * (isOvertime ? 1.65 : 1);
         if (sim.diamondCooldown <= 0 && sim.targets.length < targetCoreCount + 1) {
           sim.targets.push(spawnTarget('diamond'));
-          sim.diamondCooldown = 2.9 + Math.random() * 2.0;
+          sim.diamondCooldown = isOvertime
+            ? 1.25 + Math.random() * 0.95
+            : 2.9 + Math.random() * 2.0;
         }
       }
     },
@@ -320,6 +342,9 @@ export const AimLabModal: FC<AimLabModalProps> = ({
     playSfxRef.current('ui_click');
     const sim = simRef.current;
     finishedRef.current = false;
+    prevBestRef.current = highScoreRef.current;
+    setPrevBest(prevBestRef.current);
+
     sim.timeLeft = ROUND_SECONDS;
     sim.score = 0;
     sim.shots = 0;
@@ -330,7 +355,9 @@ export const AimLabModal: FC<AimLabModalProps> = ({
     sim.particles = [];
     sim.boxes = [];
     sim.popups = [];
+    sim.tapPings = [];
     sim.recoil = 0;
+    sim.shake = 0;
     sim.muzzleFlash = 0;
     sim.hitMarkerAlpha = 0;
     sim.diamondCooldown = 1.8;
@@ -347,6 +374,35 @@ export const AimLabModal: FC<AimLabModalProps> = ({
     setPhase('playing');
     syncHudNow();
   }, [spawnTarget, syncHudNow]);
+
+  // Keyboard shortcut: Space / Enter starts or replays on ready/finished phases
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (phaseRef.current !== 'ready' && phaseRef.current !== 'finished') return;
+      if (e.repeat) return;
+      if (e.code !== 'Space' && e.key !== ' ' && e.key !== 'Enter') return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (target && target.tagName === 'BUTTON' && target.closest('[role="dialog"]')) {
+        return;
+      }
+
+      e.preventDefault();
+      startRound();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [startRound]);
 
   const spawnBurst = (x: number, y: number, colorA: string, colorB: string, count: number) => {
     const sim = simRef.current;
@@ -377,6 +433,10 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      simRef.current.cursorInside = false;
+      return;
+    }
     const { x, y } = getCanvasCoords(e);
     simRef.current.cursorX = x;
     simRef.current.cursorY = y;
@@ -390,24 +450,26 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (phaseRef.current !== 'playing') return;
     e.preventDefault();
+    const isTouch = e.pointerType === 'touch';
     const { x, y } = getCanvasCoords(e);
     const sim = simRef.current;
     sim.cursorX = x;
     sim.cursorY = y;
-    sim.cursorInside = true;
+    sim.cursorInside = !isTouch;
 
     playSfxRef.current('aim_shot');
     sim.shots += 1;
     sim.recoil = 11;
     sim.muzzleFlash = 1;
 
-    // Highest-priority hit check: diamond -> emerald -> crimson
+    // Highest-priority hit check: diamond -> emerald -> crimson (+8px touch forgiveness)
+    const hitGrace = isTouch ? 12 : 4;
     let hitIndex = -1;
     let bestPriority = -1;
     for (let i = 0; i < sim.targets.length; i++) {
       const t = sim.targets[i];
       const dist = Math.hypot(t.x - x, t.y - y);
-      if (dist <= t.radius + 4) {
+      if (dist <= t.radius + hitGrace) {
         const priority = t.kind === 'diamond' ? 3 : t.kind === 'emerald' ? 2 : 1;
         if (priority > bestPriority) {
           bestPriority = priority;
@@ -415,6 +477,8 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         }
       }
     }
+
+    let tapHitColor = '#1ee683';
 
     if (hitIndex !== -1) {
       const target = sim.targets[hitIndex];
@@ -435,6 +499,10 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         playSfxRef.current('aim_headshot');
       }
 
+      // Crisp micro screen-kick on impact
+      const kickAmp = target.kind === 'diamond' ? 4 : target.kind === 'emerald' ? 2.5 : 1.1;
+      sim.shake = Math.max(sim.shake, kickAmp);
+
       const primaryColor =
         target.kind === 'diamond'
           ? '#f4f7fb'
@@ -450,6 +518,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
 
       sim.hitMarkerAlpha = 1;
       sim.hitMarkerColor = target.kind === 'diamond' ? '#f23f50' : primaryColor;
+      tapHitColor = target.kind === 'diamond' ? '#f23f50' : '#1ee683';
 
       sim.boxes.push({
         x: target.x,
@@ -493,6 +562,17 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         color: 'rgba(144, 156, 176, 0.55)',
         life: 0,
         maxLife: 0.18,
+      });
+    }
+
+    if (isTouch) {
+      sim.tapPings.push({
+        x,
+        y,
+        life: 0,
+        maxLife: 0.18,
+        hit: hitIndex !== -1,
+        hitColor: tapHitColor,
       });
     }
 
@@ -754,12 +834,14 @@ export const AimLabModal: FC<AimLabModalProps> = ({
           }
         } else {
           sim.recoil = Math.max(0, sim.recoil - dt * 56);
+          sim.shake = Math.max(0, sim.shake - dt * 26);
           sim.muzzleFlash = Math.max(0, sim.muzzleFlash - dt * 9);
           sim.hitMarkerAlpha = Math.max(0, sim.hitMarkerAlpha - dt * 6);
 
+          const speedBoost = sim.timeLeft <= OVERTIME_SECONDS ? 1.12 : 1;
           const minX = 48;
           const maxX = w - 48;
-          const minY = 48;
+          const minY = 52;
           const maxY = h - 48;
 
           for (let i = sim.targets.length - 1; i >= 0; i--) {
@@ -775,9 +857,9 @@ export const AimLabModal: FC<AimLabModalProps> = ({
               if (t.trail.length > 7) t.trail.shift();
             }
 
-            t.x += t.vx * dt;
+            t.x += t.vx * speedBoost * dt;
             t.y +=
-              t.vy * dt +
+              t.vy * speedBoost * dt +
               Math.sin(t.age * 3.6 + t.bobPhase) * (t.kind === 'crimson' ? 16 : 7) * dt;
 
             if (t.x < minX) {
@@ -804,9 +886,11 @@ export const AimLabModal: FC<AimLabModalProps> = ({
             syncHudNow();
           }
         }
+      } else {
+        sim.shake = Math.max(0, sim.shake - dt * 26);
       }
 
-      // Decay particles, shock boxes, and popups
+      // Decay particles, shock boxes, popups, and touch tap-pings
       for (let i = sim.particles.length - 1; i >= 0; i--) {
         const p = sim.particles[i];
         p.life += dt;
@@ -840,6 +924,14 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         pop.y -= 36 * dt;
       }
 
+      for (let i = sim.tapPings.length - 1; i >= 0; i--) {
+        const tp = sim.tapPings[i];
+        tp.life += dt;
+        if (tp.life >= tp.maxLife) {
+          sim.tapPings.splice(i, 1);
+        }
+      }
+
       // ==================== RENDER FULLSCREEN TACTICAL ARENA ====================
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -847,9 +939,18 @@ export const AimLabModal: FC<AimLabModalProps> = ({
       ctx.fillStyle = '#07090d';
       ctx.fillRect(0, 0, w, h);
 
+      const isOvertime = phaseRef.current === 'playing' && sim.timeLeft <= OVERTIME_SECONDS;
+      const kickX = sim.shake > 0.1 ? Math.round((Math.random() * 2 - 1) * sim.shake) : 0;
+      const kickY = sim.shake > 0.1 ? Math.round((Math.random() * 2 - 1) * sim.shake) : 0;
+
+      ctx.save();
+      if (kickX !== 0 || kickY !== 0) {
+        ctx.translate(kickX, kickY);
+      }
+
       // Crisp dark-green tactical pixel grid
       const gridStep = 48;
-      ctx.strokeStyle = 'rgba(20, 102, 65, 0.14)';
+      ctx.strokeStyle = isOvertime ? 'rgba(214, 40, 57, 0.14)' : 'rgba(20, 102, 65, 0.14)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let gx = (w / 2) % gridStep; gx < w; gx += gridStep) {
@@ -887,10 +988,16 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         ctx.fillRect(Math.round(cx - 4), Math.round(cy - oy), 9, 1);
       }
 
-      // Corner tactical rangefinder brackets
+      // Corner tactical rangefinder brackets (crimson/emerald pulse during Overtime)
       const m = 20;
-      const bl = 22;
-      ctx.fillStyle = '#146641';
+      const otPulse = 0.5 + 0.5 * Math.sin(now * 0.012);
+      const bl = isOvertime ? 26 : 22;
+      const outerBracketColor = isOvertime
+        ? otPulse >= 0.5
+          ? '#f23f50'
+          : '#1ee683'
+        : '#146641';
+      ctx.fillStyle = outerBracketColor;
       // Top-left
       ctx.fillRect(m, m, bl, 2);
       ctx.fillRect(m, m, 2, bl);
@@ -903,6 +1010,23 @@ export const AimLabModal: FC<AimLabModalProps> = ({
       // Bottom-right
       ctx.fillRect(w - m - bl, h - m - 2, bl, 2);
       ctx.fillRect(w - m - 2, h - m - bl, 2, bl);
+
+      if (isOvertime) {
+        const im = m + 5;
+        const ibl = 9;
+        ctx.save();
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = otPulse >= 0.5 ? '#1ee683' : '#f23f50';
+        ctx.fillRect(im, im, ibl, 2);
+        ctx.fillRect(im, im, 2, ibl);
+        ctx.fillRect(w - im - ibl, im, ibl, 2);
+        ctx.fillRect(w - im - 2, im, 2, ibl);
+        ctx.fillRect(im, h - im - 2, ibl, 2);
+        ctx.fillRect(im, h - im - ibl, 2, ibl);
+        ctx.fillRect(w - im - ibl, h - im - 2, ibl, 2);
+        ctx.fillRect(w - im - 2, h - im - ibl, 2, ibl);
+        ctx.restore();
+      }
 
       // Crisp square pixel snowflakes
       for (const s of sim.snow) {
@@ -957,6 +1081,87 @@ export const AimLabModal: FC<AimLabModalProps> = ({
       }
       ctx.textAlign = 'left';
 
+      ctx.restore(); // end micro screen-kick world transform
+
+      // Crisp 180ms emerald/white pixel tap-ping reticle for touch shots
+      for (const tp of sim.tapPings) {
+        const frac = tp.life / tp.maxLife;
+        const alpha = Math.max(0, 1 - frac);
+        const px = Math.round(tp.x);
+        const py = Math.round(tp.y);
+        const span = Math.round(14 - frac * 5);
+        const arm = 5;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#1ee683';
+        ctx.fillRect(px - span, py - span, arm, 2);
+        ctx.fillRect(px - span, py - span, 2, arm);
+        ctx.fillRect(px + span - arm, py - span, arm, 2);
+        ctx.fillRect(px + span - 2, py - span, 2, arm);
+        ctx.fillRect(px - span, py + span - 2, arm, 2);
+        ctx.fillRect(px - span, py + span - arm, 2, arm);
+        ctx.fillRect(px + span - arm, py + span - 2, arm, 2);
+        ctx.fillRect(px + span - 2, py + span - arm, 2, arm);
+
+        ctx.fillStyle = '#f4f7fb';
+        ctx.fillRect(px - 6, py - 1, 3, 2);
+        ctx.fillRect(px + 3, py - 1, 3, 2);
+        ctx.fillRect(px - 1, py - 6, 2, 3);
+        ctx.fillRect(px - 1, py + 3, 2, 3);
+        ctx.fillRect(px - 1, py - 1, 2, 2);
+
+        if (tp.hit) {
+          ctx.strokeStyle = tp.hitColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(px - 9, py - 9);
+          ctx.lineTo(px - 4, py - 4);
+          ctx.moveTo(px + 4, py - 4);
+          ctx.lineTo(px + 9, py - 9);
+          ctx.moveTo(px - 9, py + 9);
+          ctx.lineTo(px - 4, py + 4);
+          ctx.moveTo(px + 4, py + 4);
+          ctx.lineTo(px + 9, py + 9);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Top-center minimal pixel Overtime HUD indicator (last 7s)
+      if (isOvertime) {
+        const compactHud = w < 480;
+        const accentA = otPulse >= 0.5 ? '#f23f50' : '#1ee683';
+        const accentB = otPulse >= 0.5 ? '#1ee683' : '#f23f50';
+        const label = 'OVERTIME // 极速加时';
+        ctx.save();
+        ctx.font = `bold ${compactHud ? 10 : 12}px "Silkscreen", "Noto Serif SC", monospace`;
+        const textW = ctx.measureText(label).width;
+        const boxW = Math.round(textW + (compactHud ? 28 : 42));
+        const boxH = compactHud ? 22 : 26;
+        const bx = Math.round((w - boxW) / 2);
+        const by = 14;
+
+        ctx.fillStyle = 'rgba(7, 9, 13, 0.86)';
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.fillStyle = accentA;
+        ctx.fillRect(bx, by, boxW, 2);
+        ctx.fillStyle = accentB;
+        ctx.fillRect(bx, by + boxH - 1, boxW, 1);
+
+        const pipY = Math.round(by + boxH / 2 - 2);
+        ctx.fillStyle = accentA;
+        ctx.fillRect(bx + 6, pipY, 4, 4);
+        ctx.fillStyle = accentB;
+        ctx.fillRect(bx + boxW - 10, pipY, 4, 4);
+
+        ctx.fillStyle = '#f4f7fb';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, Math.round(w / 2), Math.round(by + boxH / 2 + 1));
+        ctx.restore();
+      }
+
       // Bottom subtle arena status bar on canvas during play
       if (phaseRef.current === 'playing') {
         const barW = Math.min(340, w - 80);
@@ -965,7 +1170,7 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         const frac = Math.max(0, Math.min(1, sim.timeLeft / ROUND_SECONDS));
         ctx.fillStyle = 'rgba(244, 247, 251, 0.12)';
         ctx.fillRect(bx, by, barW, 4);
-        ctx.fillStyle = sim.timeLeft <= 5 ? '#f23f50' : '#1ee683';
+        ctx.fillStyle = sim.timeLeft <= OVERTIME_SECONDS ? '#f23f50' : '#1ee683';
         ctx.fillRect(bx, by, Math.round(barW * frac), 4);
       }
 
@@ -988,71 +1193,66 @@ export const AimLabModal: FC<AimLabModalProps> = ({
   const accuracy = hud.shots > 0 ? Math.round((hud.hits / hud.shots) * 100) : 0;
   const comboMult = getComboMultiplier(hud.streak);
   const displayBest = Math.max(highScore, hud.score);
+  const isNewRecord = hud.score > prevBest && hud.score > 0;
   const rank = getSquadRank(hud.score);
   const unlockedNow = hud.score >= UNLOCK_SCORE;
 
   const fpsTelemetry = (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        fontFamily: 'var(--font-pixel)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>TIME</span>
+    <div className="aim-hud">
+      <div className="aim-hud-item">
+        <span className="aim-hud-label">TIME</span>
         <span
+          className="aim-hud-val aim-hud-time"
           style={{
-            fontSize: 14,
-            color: phase === 'playing' && hud.timeLeft <= 5 ? '#f23f50' : '#f4f7fb',
-            minWidth: 48,
+            color:
+              phase === 'playing' && hud.timeLeft <= OVERTIME_SECONDS ? '#f23f50' : '#f4f7fb',
           }}
         >
           {hud.timeLeft.toFixed(1)}s
         </span>
       </div>
 
-      <span aria-hidden="true" style={{ width: 1, height: 16, background: 'var(--c-line)' }} />
+      <span className="aim-hud-div" aria-hidden="true" />
 
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>SCORE</span>
-        <span style={{ fontSize: 14, color: hud.score >= UNLOCK_SCORE ? '#1ee683' : '#f4f7fb' }}>
+      <div className="aim-hud-item">
+        <span className="aim-hud-label">SCORE</span>
+        <span
+          className="aim-hud-val"
+          style={{ color: hud.score >= UNLOCK_SCORE ? '#1ee683' : '#f4f7fb' }}
+        >
           {hud.score}
         </span>
       </div>
 
-      <span aria-hidden="true" style={{ width: 1, height: 16, background: 'var(--c-line)' }} />
+      <span className="aim-hud-div aim-hud-secondary" aria-hidden="true" />
 
-      <div className="aim-hud-secondary" style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>ACC%</span>
-        <span style={{ fontSize: 14, color: '#f4f7fb' }}>
+      <div className="aim-hud-item aim-hud-secondary">
+        <span className="aim-hud-label">ACC%</span>
+        <span className="aim-hud-val" style={{ color: '#f4f7fb' }}>
           {hud.shots > 0 ? `${accuracy}%` : '--'}
         </span>
       </div>
 
-      <span
-        className="aim-hud-secondary"
-        aria-hidden="true"
-        style={{ width: 1, height: 16, background: 'var(--c-line)' }}
-      />
+      <span className="aim-hud-div aim-hud-secondary" aria-hidden="true" />
 
-      <div className="aim-hud-secondary" style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>COMBO</span>
-        <span style={{ fontSize: 14, color: hud.streak >= 3 ? '#1ee683' : '#909cb0' }}>
+      <div className="aim-hud-item aim-hud-secondary">
+        <span className="aim-hud-label">COMBO</span>
+        <span
+          className="aim-hud-val"
+          style={{ color: hud.streak >= 3 ? '#1ee683' : '#909cb0' }}
+        >
           {hud.streak > 0 ? `${hud.streak}·x${comboMult.toFixed(1)}` : 'x1.0'}
         </span>
       </div>
 
-      <span
-        className="aim-hud-secondary"
-        aria-hidden="true"
-        style={{ width: 1, height: 16, background: 'var(--c-line)' }}
-      />
+      <span className="aim-hud-div aim-hud-secondary" aria-hidden="true" />
 
-      <div className="aim-hud-secondary" style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>BEST</span>
-        <span style={{ fontSize: 14, color: displayBest >= UNLOCK_SCORE ? '#1ee683' : '#f4f7fb' }}>
+      <div className="aim-hud-item aim-hud-secondary">
+        <span className="aim-hud-label">BEST</span>
+        <span
+          className="aim-hud-val"
+          style={{ color: displayBest >= UNLOCK_SCORE ? '#1ee683' : '#f4f7fb' }}
+        >
           {displayBest}
         </span>
       </div>
@@ -1068,6 +1268,58 @@ export const AimLabModal: FC<AimLabModalProps> = ({
       rightSlot={fpsTelemetry}
     >
       <style>{`
+        .aim-hud {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          font-family: var(--font-pixel);
+        }
+        .aim-hud-item {
+          display: flex;
+          align-items: baseline;
+          gap: 6px;
+        }
+        .aim-hud-label {
+          font-size: 10px;
+          color: var(--c-mist);
+        }
+        .aim-hud-val {
+          font-size: 14px;
+        }
+        .aim-hud-time {
+          min-width: 48px;
+        }
+        .aim-hud-div {
+          width: 1px;
+          height: 16px;
+          background: var(--c-line);
+          flex-shrink: 0;
+        }
+        .aim-overlay {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 28px;
+          padding: 28px 24px;
+          text-align: center;
+          overflow-y: auto;
+        }
+        .aim-record-banner {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          padding: 6px 16px;
+          border: 1px solid #1ee683;
+          background: rgba(20, 102, 65, 0.28);
+          color: #1ee683;
+          font-family: var(--font-pixel), var(--font-serif);
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.2em;
+        }
         .aim-legend-row {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1105,8 +1357,15 @@ export const AimLabModal: FC<AimLabModalProps> = ({
           border-right: none;
         }
         @media (max-width: 780px) {
+          .aim-hud {
+            gap: 10px;
+          }
           .aim-hud-secondary {
             display: none !important;
+          }
+          .aim-overlay {
+            gap: 18px;
+            padding: 18px 16px;
           }
           .aim-legend-row {
             grid-template-columns: 1fr;
@@ -1114,16 +1373,78 @@ export const AimLabModal: FC<AimLabModalProps> = ({
           .aim-legend-cell {
             border-right: none;
             border-bottom: 1px solid var(--c-line);
-            padding: 14px 12px;
+            padding: 12px 10px;
+            gap: 6px;
+          }
+          .aim-legend-cell:last-child {
+            border-bottom: none;
           }
           .aim-stats-row {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
           .aim-stat-cell {
             border-bottom: 1px solid var(--c-line);
+            padding: 14px 10px;
           }
           .aim-stat-cell:nth-child(2n) {
             border-right: none;
+          }
+          .aim-stat-cell:nth-last-child(-n+2) {
+            border-bottom: none;
+          }
+        }
+        @media (max-width: 540px) {
+          .fs-stage[aria-label="圣诞像素练枪 · AIM LAB"] .fs-topbar {
+            padding: 0 10px;
+            gap: 8px;
+            overflow: hidden;
+          }
+          .fs-stage[aria-label="圣诞像素练枪 · AIM LAB"] .fs-topbar > div:first-child {
+            gap: 8px !important;
+            overflow: hidden;
+          }
+          .fs-stage[aria-label="圣诞像素练枪 · AIM LAB"] .fs-back-btn {
+            gap: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            flex-shrink: 0;
+          }
+          .fs-stage[aria-label="圣诞像素练枪 · AIM LAB"] .fs-back-btn > span:first-child {
+            font-size: 10px !important;
+          }
+          .fs-stage[aria-label="圣诞像素练枪 · AIM LAB"] .fs-title-block {
+            gap: 6px;
+            min-width: 0;
+            overflow: hidden;
+          }
+          .fs-stage[aria-label="圣诞像素练枪 · AIM LAB"] .fs-title {
+            font-size: 12px;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .aim-hud {
+            gap: 8px;
+          }
+          .aim-hud-item {
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 1px;
+            line-height: 1.05;
+          }
+          .aim-hud-label {
+            font-size: 8px;
+          }
+          .aim-hud-val {
+            font-size: 12px;
+          }
+          .aim-hud-time {
+            min-width: 38px;
+            text-align: right;
+          }
+          .aim-hud-div {
+            height: 20px;
           }
         }
       `}</style>
@@ -1157,18 +1478,8 @@ export const AimLabModal: FC<AimLabModalProps> = ({
         {/* ==================== FULL-BLEED START OVERLAY (ZERO CARD BOX) ==================== */}
         {phase === 'ready' && (
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(7, 9, 13, 0.88)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 32,
-              padding: '28px 24px',
-              textAlign: 'center',
-            }}
+            className="aim-overlay"
+            style={{ background: 'rgba(7, 9, 13, 0.88)' }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
               <span
@@ -1264,33 +1575,49 @@ export const AimLabModal: FC<AimLabModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              className="px-btn emerald"
-              onClick={startRound}
-              style={{ padding: '15px 54px', fontSize: 16, letterSpacing: '0.18em' }}
-            >
-              开始热身
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <button
+                type="button"
+                className="px-btn emerald"
+                onClick={startRound}
+                style={{ padding: '15px 54px', fontSize: 16, letterSpacing: '0.18em' }}
+              >
+                开始热身
+              </button>
+              <span
+                style={{
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 10,
+                  letterSpacing: '0.14em',
+                  color: 'var(--c-mist)',
+                }}
+              >
+                SPACE / ENTER 快速开局
+              </span>
+            </div>
           </div>
         )}
 
         {/* ==================== FULL-BLEED POST-MATCH OVERLAY (ZERO CARD BOX) ==================== */}
         {phase === 'finished' && (
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(7, 9, 13, 0.9)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 28,
-              padding: '28px 24px',
-              textAlign: 'center',
-            }}
+            className="aim-overlay"
+            style={{ background: 'rgba(7, 9, 13, 0.9)' }}
           >
+            {isNewRecord && (
+              <div className="aim-record-banner">
+                <span
+                  aria-hidden="true"
+                  style={{ width: 6, height: 6, background: '#1ee683', display: 'inline-block' }}
+                />
+                <span>NEW RECORD · 新纪录</span>
+                <span
+                  aria-hidden="true"
+                  style={{ width: 6, height: 6, background: '#1ee683', display: 'inline-block' }}
+                />
+              </div>
+            )}
+
             <span
               style={{
                 fontFamily: 'var(--font-pixel)',
@@ -1346,7 +1673,13 @@ export const AimLabModal: FC<AimLabModalProps> = ({
                 <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 10, color: 'var(--c-mist)' }}>
                   BEST RECORD
                 </span>
-                <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 28, color: '#f4f7fb' }}>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: 28,
+                    color: isNewRecord ? '#1ee683' : '#f4f7fb',
+                  }}
+                >
                   {displayBest}
                 </span>
               </div>
@@ -1366,23 +1699,35 @@ export const AimLabModal: FC<AimLabModalProps> = ({
                 : `本局命中 ${hud.hits} / ${hud.shots} 发 · 距解锁「RGB 圣诞手柄挂饰」还差 ${UNLOCK_SCORE - hud.score} 分`}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 6 }}>
-              <button
-                type="button"
-                className="px-btn emerald"
-                onClick={startRound}
-                style={{ padding: '13px 40px', fontSize: 15 }}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 14 }}>
+                <button
+                  type="button"
+                  className="px-btn emerald"
+                  onClick={startRound}
+                  style={{ padding: '13px 40px', fontSize: 15 }}
+                >
+                  再来一局
+                </button>
+                <button
+                  type="button"
+                  className="px-btn ghost"
+                  onClick={onClose}
+                  style={{ padding: '13px 36px', fontSize: 15 }}
+                >
+                  返回电竞房
+                </button>
+              </div>
+              <span
+                style={{
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 10,
+                  letterSpacing: '0.14em',
+                  color: 'var(--c-mist)',
+                }}
               >
-                再来一局
-              </button>
-              <button
-                type="button"
-                className="px-btn ghost"
-                onClick={onClose}
-                style={{ padding: '13px 36px', fontSize: 15 }}
-              >
-                返回电竞房
-              </button>
+                SPACE / ENTER 快速重开
+              </span>
             </div>
           </div>
         )}

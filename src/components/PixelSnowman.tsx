@@ -153,7 +153,7 @@ export const PixelSnowman: React.FC<PixelSnowmanProps> = ({
         )}
         {outfit.eyes === 'side_eye' && (
           <g>
-            {/* Iconic 很一bamn side-eye pixel homage */}
+            {/* Playful side-eye pixel expression */}
             <rect x="18" y="15" width="4" height="4" fill="#0e121c" />
             <rect x="19" y="16" width="1" height="2" fill="#f4f7fb" />
             <rect x="24" y="15" width="4" height="4" fill="#0e121c" />
@@ -300,7 +300,7 @@ export const PixelSnowman: React.FC<PixelSnowmanProps> = ({
         )}
         {outfit.hat === 'dragon_cap' && (
           <g>
-            {/* Team Spirit Black & Emerald Cap */}
+            {/* Festive Emerald & Midnight Knit Cap */}
             <rect x="15" y="9" width="16" height="4" fill="#0e121c" />
             <rect x="17" y="5" width="12" height="5" fill="#0e121c" />
             <rect x="18" y="6" width="10" height="4" fill="#141e1a" />

@@ -39,6 +39,7 @@ interface SnowballEntity {
   elapsed: number;
   duration: number;
   arcHeight: number;
+  touchForgiveness: number;
 }
 
 interface Particle {
@@ -59,6 +60,16 @@ interface SplatFrame {
   life: number;
   maxLife: number;
   color: string;
+}
+
+interface ShockRing {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  maxRadius: number;
+  primaryColor: string;
+  secondaryColor: string;
 }
 
 interface ScorePopup {
@@ -120,6 +131,8 @@ interface RoundSummary {
 const DEFAULT_W = 680;
 const DEFAULT_H = 360;
 const GAME_DURATION = 30;
+const FRENZY_THRESHOLD = 8;
+const HIT_STOP_DURATION = 0.024;
 const UNLOCK_SCORE = 80;
 const FLIGHT_DURATION = 0.22;
 const THROW_COOLDOWN = 0.095;
@@ -578,6 +591,7 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
     timeLeft: GAME_DURATION,
     spawnTimer: 0.4,
     throwCooldown: 0,
+    hitStopTimer: 0,
     nextId: 1,
     shake: 0,
     finishCalled: false,
@@ -585,11 +599,12 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
     snowballs: [] as SnowballEntity[],
     particles: [] as Particle[],
     splats: [] as SplatFrame[],
+    shockRings: [] as ShockRing[],
     popups: [] as ScorePopup[],
     stars: createStars(DEFAULT_W, DEFAULT_H),
     pines: createPines(DEFAULT_W, DEFAULT_H),
     flakes: createAmbientFlakes(DEFAULT_W, DEFAULT_H),
-    pointer: { x: DEFAULT_W / 2, y: DEFAULT_H / 2, inside: false },
+    pointer: { x: DEFAULT_W / 2, y: DEFAULT_H / 2, inside: false, isTouch: false },
     lastHudTimeTenths: GAME_DURATION * 10,
   });
 
@@ -661,10 +676,18 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
     const { width: w, height: h, layout } = sim;
     const hasCoal = sim.targets.some((t) => t.kind === 'coal');
     const widthSpeedScale = Math.max(0.9, Math.min(1.5, w / 640));
+    const isFrenzy =
+      sim.phase === 'playing' && sim.timeLeft <= FRENZY_THRESHOLD && sim.timeLeft > 0;
 
     let kind: TargetKind;
     if (forcedKind) {
       kind = forcedKind;
+    } else if (isFrenzy) {
+      const r = Math.random();
+      if (r < 0.28) kind = 'gingerbread';
+      else if (r < 0.62) kind = 'gift';
+      else if (r < 0.9) kind = 'bell';
+      else kind = !hasCoal ? 'coal' : 'gift';
     } else {
       const r = Math.random();
       if (r < 0.45) kind = 'gingerbread';
@@ -774,12 +797,14 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
     sim.timeLeft = GAME_DURATION;
     sim.spawnTimer = 0.32;
     sim.throwCooldown = 0;
+    sim.hitStopTimer = 0;
     sim.shake = 0;
     sim.finishCalled = false;
     sim.targets = [];
     sim.snowballs = [];
     sim.particles = [];
     sim.splats = [];
+    sim.shockRings = [];
     sim.popups = [];
     sim.lastHudTimeTenths = GAME_DURATION * 10;
 
@@ -795,16 +820,47 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
     playSfxRef.current('ui_click');
   }, [spawnTarget]);
 
+  // Keyboard Space / Enter quick start & replay (does not interfere with Escape)
+  useEffect(() => {
+    if (phase !== 'ready' && phase !== 'finished') return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape') return;
+      if (e.code !== 'Space' && e.key !== ' ' && e.key !== 'Enter') return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[data-sb-close="true"]'))
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      startGame();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, startGame]);
+
   const handleCanvasPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const sim = simRef.current;
+    const isTouch = e.pointerType === 'touch';
     sim.pointer = {
       x: ((e.clientX - rect.left) / rect.width) * sim.width,
       y: ((e.clientY - rect.top) / rect.height) * sim.height,
-      inside: true,
+      inside: !isTouch,
+      isTouch,
     };
   };
 
@@ -831,12 +887,14 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
       Math.min(sim.height - 14, ((e.clientY - rect.top) / rect.height) * sim.height)
     );
 
-    sim.pointer = { x: tx, y: ty, inside: true };
+    const isTouch = e.pointerType === 'touch';
+    sim.pointer = { x: tx, y: ty, inside: !isTouch, isTouch };
 
     const startX = sim.width / 2;
     const startY = sim.height - 8;
     const dist = Math.hypot(tx - startX, ty - startY);
     const arcHeight = Math.min(sim.height * 0.28, 34 + dist * 0.14);
+    const touchForgiveness = isTouch ? 6 * sim.layout.unitScale : 0;
 
     sim.snowballs.push({
       id: sim.nextId,
@@ -847,6 +905,7 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
       elapsed: 0,
       duration: FLIGHT_DURATION,
       arcHeight,
+      touchForgiveness,
     });
     sim.nextId += 1;
     sim.shots += 1;
@@ -903,7 +962,8 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
         if (pop < 0.35) continue;
         const drawY = t.lane === 0 ? t.y : t.baseY + (1 - pop) * (44 * t.scale);
         const dist = Math.hypot(ix - t.x, iy - drawY);
-        const hitRadius = t.radius + 14 * sim.layout.unitScale;
+        const touchBonus = t.kind === 'coal' ? 0 : sb.touchForgiveness;
+        const hitRadius = t.radius + 14 * sim.layout.unitScale + touchBonus;
         if (dist <= hitRadius) {
           const priorityBonus = t.kind === 'coal' ? -200 : t.lane * 20;
           const rank = priorityBonus - dist;
@@ -957,6 +1017,22 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
       setHudCombo(sim.combo);
       playSfxRef.current('snowball_hit');
 
+      // Tactile 24ms hit-stop & emerald/crimson pixel shock-ring on high-value / high-combo hits
+      const isHighImpact = target.kind === 'bell' || sim.combo >= 3;
+      if (isHighImpact) {
+        sim.hitStopTimer = HIT_STOP_DURATION;
+        const isEmeraldRing = target.kind === 'bell' || mult >= 3;
+        sim.shockRings.push({
+          x: ix,
+          y: iy,
+          life: 0,
+          maxLife: 0.3,
+          maxRadius: Math.round((isEmeraldRing ? 38 : 30) * sim.layout.unitScale),
+          primaryColor: isEmeraldRing ? '#1ee683' : '#f23f50',
+          secondaryColor: isEmeraldRing ? '#f4f7fb' : '#1ee683',
+        });
+      }
+
       if (target.kind === 'bell') {
         sim.shake = 4.2;
         spawnBurst(ix, iy, 16, ['#1ee683', '#146641', '#f4f7fb', '#d62839'], 1.24);
@@ -993,158 +1069,194 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
       const sim = simRef.current;
       const { width: w, height: h, layout } = sim;
 
-      // Ambient square snowfall always falls across full viewport
-      for (const f of sim.flakes) {
-        f.y += f.speedY * dt;
-        f.x += Math.sin(timeSec * 1.4 + f.phase) * f.drift * dt;
-        if (f.y > h + 6) {
-          f.y = -6;
-          f.x = Math.random() * w;
+      // Consume crisp 24ms hit-stop before advancing simulation step
+      let simDt = dt;
+      if (sim.hitStopTimer > 0) {
+        if (dt <= sim.hitStopTimer) {
+          sim.hitStopTimer -= dt;
+          simDt = 0;
+        } else {
+          simDt = dt - sim.hitStopTimer;
+          sim.hitStopTimer = 0;
         }
-        if (f.x < -6) f.x = w + 4;
-        if (f.x > w + 6) f.x = -4;
       }
 
-      if (sim.shake > 0) {
-        sim.shake = Math.max(0, sim.shake - dt * 26);
-      }
+      const isFrenzy =
+        sim.phase === 'playing' && sim.timeLeft <= FRENZY_THRESHOLD && sim.timeLeft > 0;
 
-      if (sim.phase === 'playing') {
-        sim.timeLeft = Math.max(0, sim.timeLeft - dt);
-        sim.throwCooldown = Math.max(0, sim.throwCooldown - dt);
-
-        const tenths = Math.ceil(sim.timeLeft * 10);
-        if (tenths !== sim.lastHudTimeTenths) {
-          sim.lastHudTimeTenths = tenths;
-          setHudTime(tenths / 10);
+      if (simDt > 0) {
+        // Ambient square snowfall accelerates subtly during Final 8s Frenzy
+        const snowSpeedMult = isFrenzy ? 1.55 : 1;
+        const snowDriftMult = isFrenzy ? 1.35 : 1;
+        for (const f of sim.flakes) {
+          f.y += f.speedY * snowSpeedMult * simDt;
+          f.x += Math.sin(timeSec * 1.4 + f.phase) * f.drift * snowDriftMult * simDt;
+          if (f.y > h + 6) {
+            f.y = -6;
+            f.x = Math.random() * w;
+          }
+          if (f.x < -6) f.x = w + 4;
+          if (f.x > w + 6) f.x = -4;
         }
 
-        const maxTargets = w > 720 ? 7 : 6;
-        sim.spawnTimer -= dt;
-        const positiveCount = sim.targets.filter((t) => t.kind !== 'coal').length;
-        if (positiveCount < 2 && sim.targets.length < maxTargets) {
-          spawnTarget();
-          sim.spawnTimer = 0.5;
-        } else if (sim.spawnTimer <= 0 && sim.targets.length < maxTargets) {
-          spawnTarget();
-          const urgency = 1 - sim.timeLeft / GAME_DURATION;
-          sim.spawnTimer = Math.max(0.46, 0.84 - urgency * 0.32);
+        if (sim.shake > 0) {
+          sim.shake = Math.max(0, sim.shake - simDt * 26);
         }
 
-        // Update targets
-        for (let i = sim.targets.length - 1; i >= 0; i -= 1) {
-          const t = sim.targets[i];
-          t.age += dt;
-          t.x += t.vx * dt;
+        if (sim.phase === 'playing') {
+          sim.timeLeft = Math.max(0, sim.timeLeft - simDt);
+          sim.throwCooldown = Math.max(0, sim.throwCooldown - simDt);
 
-          if (t.lane === 0) {
-            const amp = (t.kind === 'gift' ? 20 : 14) * layout.unitScale;
-            const freq = t.kind === 'gift' ? 3.2 : 5.2;
-            t.y = t.baseY + Math.sin(t.age * freq + t.phase) * amp;
-            if (t.kind === 'bell' && Math.random() < 0.45) {
+          const tenths = Math.ceil(sim.timeLeft * 10);
+          if (tenths !== sim.lastHudTimeTenths) {
+            sim.lastHudTimeTenths = tenths;
+            setHudTime(tenths / 10);
+          }
+
+          const frenzyNow = sim.timeLeft <= FRENZY_THRESHOLD && sim.timeLeft > 0;
+          const baseMaxTargets = w > 720 ? 7 : 6;
+          const maxTargets = frenzyNow ? baseMaxTargets + 2 : baseMaxTargets;
+          sim.spawnTimer -= simDt;
+          const positiveCount = sim.targets.filter((t) => t.kind !== 'coal').length;
+          if (positiveCount < (frenzyNow ? 3 : 2) && sim.targets.length < maxTargets) {
+            spawnTarget();
+            sim.spawnTimer = frenzyNow ? 0.3 : 0.5;
+          } else if (sim.spawnTimer <= 0 && sim.targets.length < maxTargets) {
+            spawnTarget();
+            if (frenzyNow) {
+              const frenzyUrgency = 1 - sim.timeLeft / FRENZY_THRESHOLD;
+              sim.spawnTimer = Math.max(0.28, 0.38 - frenzyUrgency * 0.1);
+            } else {
+              const urgency = 1 - sim.timeLeft / GAME_DURATION;
+              sim.spawnTimer = Math.max(0.46, 0.84 - urgency * 0.32);
+            }
+          }
+
+          // Update targets
+          for (let i = sim.targets.length - 1; i >= 0; i -= 1) {
+            const t = sim.targets[i];
+            t.age += simDt;
+            t.x += t.vx * simDt;
+
+            if (t.lane === 0) {
+              const amp = (t.kind === 'gift' ? 20 : 14) * layout.unitScale;
+              const freq = t.kind === 'gift' ? 3.2 : 5.2;
+              t.y = t.baseY + Math.sin(t.age * freq + t.phase) * amp;
+              if (t.kind === 'bell' && Math.random() < 0.45) {
+                sim.particles.push({
+                  x: t.x + (Math.random() - 0.5) * 10,
+                  y: t.y + (Math.random() - 0.5) * 10,
+                  vx: -t.vx * 0.14,
+                  vy: -10 + Math.random() * 20,
+                  size: 2,
+                  color: Math.random() < 0.5 ? '#1ee683' : '#f4f7fb',
+                  life: 0,
+                  maxLife: 0.28,
+                  gravity: 16,
+                });
+              }
+              if (t.x < -56 || t.x > w + 56) {
+                sim.targets.splice(i, 1);
+              }
+            } else {
+              const bound = Math.min(54, Math.round(w * 0.08));
+              if (t.x < bound && t.vx < 0) t.vx = -t.vx;
+              if (t.x > w - bound && t.vx > 0) t.vx = -t.vx;
+              if (t.age >= t.lifetime) {
+                sim.targets.splice(i, 1);
+              }
+            }
+          }
+
+          // Update flying snowballs
+          for (let i = sim.snowballs.length - 1; i >= 0; i -= 1) {
+            const sb = sim.snowballs[i];
+            sb.elapsed += simDt;
+            const progress = Math.min(1, sb.elapsed / sb.duration);
+
+            if (Math.random() < 0.68) {
+              const cx = sb.startX + (sb.targetX - sb.startX) * progress;
+              const cy =
+                sb.startY +
+                (sb.targetY - sb.startY) * progress -
+                Math.sin(Math.PI * progress) * sb.arcHeight;
               sim.particles.push({
-                x: t.x + (Math.random() - 0.5) * 10,
-                y: t.y + (Math.random() - 0.5) * 10,
-                vx: -t.vx * 0.14,
-                vy: -10 + Math.random() * 20,
+                x: cx + (Math.random() - 0.5) * 4,
+                y: cy + (Math.random() - 0.5) * 4,
+                vx: (Math.random() - 0.5) * 14,
+                vy: 12 + Math.random() * 14,
                 size: 2,
-                color: Math.random() < 0.5 ? '#1ee683' : '#f4f7fb',
+                color: '#eef5fc',
                 life: 0,
-                maxLife: 0.28,
-                gravity: 16,
+                maxLife: 0.18,
+                gravity: 36,
               });
             }
-            if (t.x < -56 || t.x > w + 56) {
-              sim.targets.splice(i, 1);
-            }
-          } else {
-            const bound = Math.min(54, Math.round(w * 0.08));
-            if (t.x < bound && t.vx < 0) t.vx = -t.vx;
-            if (t.x > w - bound && t.vx > 0) t.vx = -t.vx;
-            if (t.age >= t.lifetime) {
-              sim.targets.splice(i, 1);
+
+            if (sb.elapsed >= sb.duration) {
+              sim.snowballs.splice(i, 1);
+              resolveSnowballImpact(sb);
             }
           }
-        }
 
-        // Update flying snowballs
-        for (let i = sim.snowballs.length - 1; i >= 0; i -= 1) {
-          const sb = sim.snowballs[i];
-          sb.elapsed += dt;
-          const progress = Math.min(1, sb.elapsed / sb.duration);
-
-          if (Math.random() < 0.68) {
-            const cx = sb.startX + (sb.targetX - sb.startX) * progress;
-            const cy =
-              sb.startY +
-              (sb.targetY - sb.startY) * progress -
-              Math.sin(Math.PI * progress) * sb.arcHeight;
-            sim.particles.push({
-              x: cx + (Math.random() - 0.5) * 4,
-              y: cy + (Math.random() - 0.5) * 4,
-              vx: (Math.random() - 0.5) * 14,
-              vy: 12 + Math.random() * 14,
-              size: 2,
-              color: '#eef5fc',
-              life: 0,
-              maxLife: 0.18,
-              gravity: 36,
+          // Round complete — trigger onFinish exactly once
+          if (sim.timeLeft <= 0 && !sim.finishCalled) {
+            sim.finishCalled = true;
+            sim.phase = 'finished';
+            sim.hitStopTimer = 0;
+            const finalScore = sim.score;
+            const unlocked = finalScore >= UNLOCK_SCORE;
+            const isNewRecord = finalScore > bestScoreRef.current && finalScore > 0;
+            if (finalScore > bestScoreRef.current) {
+              bestScoreRef.current = finalScore;
+              setLocalBestScore(finalScore);
+            }
+            setHudTime(0);
+            setPhase('finished');
+            setSummary({
+              score: finalScore,
+              hits: sim.hits,
+              shots: sim.shots,
+              maxCombo: sim.maxCombo,
+              isNewRecord,
+              unlocked,
             });
-          }
-
-          if (sb.elapsed >= sb.duration) {
-            sim.snowballs.splice(i, 1);
-            resolveSnowballImpact(sb);
+            onFinishRef.current(finalScore, unlocked);
           }
         }
 
-        // Round complete — trigger onFinish exactly once
-        if (sim.timeLeft <= 0 && !sim.finishCalled) {
-          sim.finishCalled = true;
-          sim.phase = 'finished';
-          const finalScore = sim.score;
-          const unlocked = finalScore >= UNLOCK_SCORE;
-          const isNewRecord = finalScore > bestScoreRef.current && finalScore > 0;
-          if (finalScore > bestScoreRef.current) {
-            bestScoreRef.current = finalScore;
-            setLocalBestScore(finalScore);
-          }
-          setHudTime(0);
-          setPhase('finished');
-          setSummary({
-            score: finalScore,
-            hits: sim.hits,
-            shots: sim.shots,
-            maxCombo: sim.maxCombo,
-            isNewRecord,
-            unlocked,
-          });
-          onFinishRef.current(finalScore, unlocked);
+        // Particles, impact frames, shock-rings & popups animate continuously
+        for (let i = sim.particles.length - 1; i >= 0; i -= 1) {
+          const p = sim.particles[i];
+          p.life += simDt;
+          p.vy += p.gravity * simDt;
+          p.x += p.vx * simDt;
+          p.y += p.vy * simDt;
+          if (p.life >= p.maxLife) sim.particles.splice(i, 1);
+        }
+
+        for (let i = sim.splats.length - 1; i >= 0; i -= 1) {
+          const s = sim.splats[i];
+          s.life += simDt;
+          if (s.life >= s.maxLife) sim.splats.splice(i, 1);
+        }
+
+        for (let i = sim.shockRings.length - 1; i >= 0; i -= 1) {
+          const ring = sim.shockRings[i];
+          ring.life += simDt;
+          if (ring.life >= ring.maxLife) sim.shockRings.splice(i, 1);
+        }
+
+        for (let i = sim.popups.length - 1; i >= 0; i -= 1) {
+          const pop = sim.popups[i];
+          pop.life += simDt;
+          pop.y -= 38 * simDt;
+          if (pop.life >= pop.maxLife) sim.popups.splice(i, 1);
         }
       }
 
-      // Particles, impact frames & popups animate continuously
-      for (let i = sim.particles.length - 1; i >= 0; i -= 1) {
-        const p = sim.particles[i];
-        p.life += dt;
-        p.vy += p.gravity * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        if (p.life >= p.maxLife) sim.particles.splice(i, 1);
-      }
-
-      for (let i = sim.splats.length - 1; i >= 0; i -= 1) {
-        const s = sim.splats[i];
-        s.life += dt;
-        if (s.life >= s.maxLife) sim.splats.splice(i, 1);
-      }
-
-      for (let i = sim.popups.length - 1; i >= 0; i -= 1) {
-        const pop = sim.popups[i];
-        pop.life += dt;
-        pop.y -= 38 * dt;
-        if (pop.life >= pop.maxLife) sim.popups.splice(i, 1);
-      }
+      const renderFrenzy =
+        sim.phase === 'playing' && sim.timeLeft <= FRENZY_THRESHOLD && sim.timeLeft > 0;
 
       // ===== RENDER FULLSCREEN 16-BIT NOIR CHRISTMAS CANVAS =====
       const canvas = canvasRef.current;
@@ -1188,15 +1300,40 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           ctx.fillRect(st.x, st.y, st.size, st.size);
         }
 
-        // Crisp Snow White pixel crescent moon (upper right, zero yellow!)
-        const moonX = Math.round(w - 64);
+        // Crisp 16-bit Snow White pixel crescent moon (upper right, zero box halo!)
+        const moonX = Math.round(w - 58);
         const moonY = Math.round(Math.max(18, h * 0.065));
-        ctx.fillStyle = 'rgba(244, 247, 251, 0.08)';
-        ctx.fillRect(moonX - 6, moonY - 6, 32, 32);
-        ctx.fillStyle = '#f4f7fb';
-        ctx.fillRect(moonX, moonY, 20, 20);
-        ctx.fillStyle = '#090c12';
-        ctx.fillRect(moonX + 8, moonY - 2, 14, 15);
+        const mu = 2;
+        const moonRows = [
+          '....ss....',
+          '..s###s...',
+          '.s###s....',
+          '.###s.....',
+          's##s......',
+          's##s......',
+          '.###s.....',
+          '.s####ss..',
+          '..s####s..',
+          '....sss...',
+        ];
+        for (let r = 0; r < moonRows.length; r += 1) {
+          const row = moonRows[r];
+          for (let c = 0; c < row.length; c += 1) {
+            const ch = row[c];
+            if (ch === '#') {
+              ctx.fillStyle = '#f4f7fb';
+              ctx.fillRect(moonX + c * mu, moonY + r * mu, mu, mu);
+            } else if (ch === 's') {
+              ctx.fillStyle = '#bfd4ec';
+              ctx.fillRect(moonX + c * mu, moonY + r * mu, mu, mu);
+            }
+          }
+        }
+        ctx.fillStyle = 'rgba(244, 247, 251, 0.72)';
+        ctx.fillRect(moonX + 16, moonY + 2, 2, 2);
+        ctx.fillRect(moonX - 4, moonY + 10, 2, 2);
+        ctx.fillStyle = 'rgba(191, 212, 236, 0.65)';
+        ctx.fillRect(moonX + 18, moonY + 12, 2, 2);
 
         // 3. Distant dark ridge + crisp snowy white pixel pine silhouettes
         for (let x = 0; x < w; x += 12) {
@@ -1302,11 +1439,58 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           const alpha = Math.max(0, (1 - frac) * 0.9);
           const sx = Math.round(s.x);
           const sy = Math.round(s.y);
-          ctx.fillStyle = `rgba(244, 247, 251, ${alpha.toFixed(2)})`;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = s.color;
           ctx.fillRect(sx - r, sy - r, r * 2, 2);
           ctx.fillRect(sx - r, sy + r - 2, r * 2, 2);
           ctx.fillRect(sx - r, sy - r, 2, r * 2);
           ctx.fillRect(sx + r - 2, sy - r, 2, r * 2);
+        }
+        ctx.globalAlpha = 1;
+
+        // 9b. Crisp emerald/crimson stepped pixel shock-ring bursts for high-combo & bell hits
+        for (const ring of sim.shockRings) {
+          const frac = ring.life / ring.maxLife;
+          const ease = 1 - (1 - frac) * (1 - frac);
+          const r = Math.max(4, Math.round(6 + ease * ring.maxRadius));
+          const alpha = Math.max(0, 1 - frac);
+          const rx = Math.round(ring.x);
+          const ry = Math.round(ring.y);
+          const thickness = frac < 0.35 ? 3 : 2;
+          const cornerCut = Math.max(2, Math.round(r * 0.28));
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = ring.primaryColor;
+          // Stepped pixel octagon outer ring (100% axis-aligned fillRects)
+          ctx.fillRect(rx - r + cornerCut, ry - r, (r - cornerCut) * 2, thickness);
+          ctx.fillRect(rx - r + cornerCut, ry + r - thickness, (r - cornerCut) * 2, thickness);
+          ctx.fillRect(rx - r, ry - r + cornerCut, thickness, (r - cornerCut) * 2);
+          ctx.fillRect(rx + r - thickness, ry - r + cornerCut, thickness, (r - cornerCut) * 2);
+          // 4 stepped corner connectors
+          const cOff = r - cornerCut;
+          ctx.fillRect(rx - cOff - thickness, ry - cOff - thickness, thickness + 1, thickness + 1);
+          ctx.fillRect(rx + cOff - 1, ry - cOff - thickness, thickness + 1, thickness + 1);
+          ctx.fillRect(rx - cOff - thickness, ry + cOff - 1, thickness + 1, thickness + 1);
+          ctx.fillRect(rx + cOff - 1, ry + cOff - 1, thickness + 1, thickness + 1);
+
+          // Inner secondary pixel ring + 4 cardinal burst sparks
+          if (frac < 0.72) {
+            const innerR = Math.max(3, Math.round(r * 0.64));
+            ctx.globalAlpha = Math.max(0, (1 - frac / 0.72) * 0.9);
+            ctx.fillStyle = ring.secondaryColor;
+            ctx.fillRect(rx - innerR, ry - innerR, innerR * 2, 2);
+            ctx.fillRect(rx - innerR, ry + innerR - 2, innerR * 2, 2);
+            ctx.fillRect(rx - innerR, ry - innerR, 2, innerR * 2);
+            ctx.fillRect(rx + innerR - 2, ry - innerR, 2, innerR * 2);
+
+            const tickD = r + 3;
+            ctx.fillRect(rx - 1, ry - tickD - 3, 2, 4);
+            ctx.fillRect(rx - 1, ry + tickD, 2, 4);
+            ctx.fillRect(rx - tickD - 3, ry - 1, 4, 2);
+            ctx.fillRect(rx + tickD, ry - 1, 4, 2);
+          }
+          ctx.restore();
         }
 
         // 10. Crisp square snowburst & hit particles
@@ -1375,8 +1559,8 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           ctx.restore();
         }
 
-        // 13. Crisp Noir pixel crosshair reticle during active play
-        if (sim.phase === 'playing' && sim.pointer.inside) {
+        // 13. Crisp Noir pixel crosshair reticle during active play (hover pointer only; hidden on touch)
+        if (sim.phase === 'playing' && sim.pointer.inside && !sim.pointer.isTouch) {
           const cx = Math.round(sim.pointer.x);
           const cy = Math.round(sim.pointer.y);
           ctx.fillStyle = '#07090d';
@@ -1394,6 +1578,61 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
         }
 
         ctx.restore();
+
+        // 14. Last-8s Festive Frenzy crisp pixel top banner (steady above camera shake)
+        if (renderFrenzy) {
+          const stepIdx = Math.floor(timeSec * 6) % 3;
+          const cycleColors = ['#f23f50', '#1ee683', '#f4f7fb'] as const;
+          const glowRgba = [
+            'rgba(242, 63, 80, 0.2)',
+            'rgba(30, 230, 131, 0.2)',
+            'rgba(244, 247, 251, 0.16)',
+          ] as const;
+          const accentCol = cycleColors[stepIdx];
+          const pipCol = cycleColors[(stepIdx + 1) % 3];
+          const label = 'FINAL FRENZY // 冲刺加倍刷新';
+
+          ctx.save();
+          const fontSize = w < 400 ? 9 : 10;
+          ctx.font = `700 ${fontSize}px Silkscreen, "Noto Serif SC", monospace`;
+          const textW = Math.ceil(ctx.measureText(label).width);
+          const padX = w < 400 ? 12 : 16;
+          const boxW = Math.min(w - 16, textW + padX * 2);
+          const boxH = 18;
+          const bx = Math.round((w - boxW) / 2);
+          const by = 6;
+
+          // Stepped outer pixel glow
+          ctx.fillStyle = glowRgba[stepIdx];
+          ctx.fillRect(bx - 3, by - 2, boxW + 6, boxH + 4);
+
+          // Midnight sharp backing
+          ctx.fillStyle = 'rgba(7, 9, 13, 0.84)';
+          ctx.fillRect(bx, by, boxW, boxH);
+
+          // Crisp stepped pixel border in cycling crimson / emerald / snow-white
+          ctx.fillStyle = accentCol;
+          ctx.fillRect(bx, by, boxW, 1);
+          ctx.fillRect(bx, by + boxH - 1, boxW, 1);
+          ctx.fillRect(bx, by, 2, boxH);
+          ctx.fillRect(bx + boxW - 2, by, 2, boxH);
+
+          // Left & right pulsing pixel pips
+          ctx.fillStyle = pipCol;
+          ctx.fillRect(bx + 5, by + 7, 3, 3);
+          ctx.fillRect(bx + boxW - 8, by + 7, 3, 3);
+
+          // Crisp pixel text
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const tx = Math.round(w / 2);
+          const ty = by + Math.round(boxH / 2) + 1;
+          ctx.fillStyle = '#07090d';
+          ctx.fillText(label, tx + 1, ty + 1);
+          ctx.fillStyle = accentCol;
+          ctx.fillText(label, tx, ty);
+          ctx.restore();
+        }
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -1412,7 +1651,13 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
       <div className="sb-hud-item">
         <span className="sb-hud-key">TIME</span>
         <span
-          className={`sb-hud-val${phase === 'playing' && hudTime <= 5 ? ' is-urgent' : ''}`}
+          className={`sb-hud-val${
+            phase === 'playing' && hudTime <= 5
+              ? ' is-urgent'
+              : phase === 'playing' && hudTime <= FRENZY_THRESHOLD
+                ? ' is-crimson'
+                : ''
+          }`}
         >
           {hudTime.toFixed(1)}s
         </span>
@@ -1429,22 +1674,23 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
         </span>
       </div>
 
-      <span className="sb-hud-sep" aria-hidden="true" />
+      <span className="sb-hud-sep sb-hud-secondary" aria-hidden="true" />
 
-      <div className="sb-hud-item">
+      <div className="sb-hud-item sb-hud-secondary">
         <span className="sb-hud-key">COMBO</span>
         <span
+          key={hudCombo > 0 ? hudCombo : 0}
           className={`sb-hud-val${
             multiplier === 3 ? ' is-emerald' : multiplier === 2 ? ' is-crimson' : ''
-          }`}
+          }${hudCombo >= 3 ? ' is-combo-hot' : hudCombo > 0 ? ' is-combo-punch' : ''}`}
         >
           x{multiplier}
         </span>
       </div>
 
-      <span className="sb-hud-sep" aria-hidden="true" />
+      <span className="sb-hud-sep sb-hud-secondary" aria-hidden="true" />
 
-      <div className="sb-hud-item">
+      <div className="sb-hud-item sb-hud-secondary">
         <span className="sb-hud-key">BEST</span>
         <span className="sb-hud-val">{bestScore}</span>
       </div>
@@ -1452,8 +1698,13 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
       {phase === 'playing' && (
         <>
           <span className="sb-hud-sep" aria-hidden="true" />
-          <button type="button" className="sb-hud-restart" onClick={startGame}>
-            ↻ 重开
+          <button
+            type="button"
+            className="sb-hud-restart"
+            onClick={startGame}
+            aria-label="重新开始"
+          >
+            ↻<span className="sb-hud-restart-text"> 重开</span>
           </button>
         </>
       )}
@@ -1475,6 +1726,7 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           align-items: center;
           gap: 14px;
           font-family: var(--font-pixel);
+          white-space: nowrap;
         }
         .sb-hud-item {
           display: inline-flex;
@@ -1487,11 +1739,13 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           color: #909cb0;
         }
         .sb-hud-val {
+          display: inline-block;
           font-size: 14px;
           font-weight: 700;
           letter-spacing: 0.06em;
           color: #f4f7fb;
           min-width: 24px;
+          transform-origin: center bottom;
         }
         .sb-hud-val.is-urgent {
           color: #f23f50;
@@ -1503,11 +1757,18 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
         .sb-hud-val.is-emerald {
           color: #1ee683;
         }
+        .sb-hud-val.is-combo-punch {
+          animation: sbComboPunch 0.22s steps(3, end);
+        }
+        .sb-hud-val.is-combo-hot {
+          animation: sbComboHot 0.28s steps(3, end);
+        }
         .sb-hud-sep {
           width: 1px;
           height: 14px;
           background: rgba(244, 247, 251, 0.2);
           display: inline-block;
+          flex-shrink: 0;
         }
         .sb-hud-restart {
           background: transparent;
@@ -1520,6 +1781,7 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           font-weight: 600;
           letter-spacing: 0.08em;
           cursor: pointer;
+          white-space: nowrap;
           transition: color 0.14s ease, border-color 0.14s ease;
         }
         .sb-hud-restart:hover {
@@ -1562,6 +1824,7 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           justify-content: center;
           padding: 28px 32px;
           text-align: center;
+          overflow-y: auto;
         }
         .sb-kicker {
           display: inline-flex;
@@ -1575,6 +1838,25 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
         }
         .sb-kicker.emerald {
           color: #1ee683;
+        }
+        .sb-record-banner {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 7px 16px;
+          margin-bottom: 14px;
+          background: rgba(20, 102, 65, 0.28);
+          border: 2px solid #1ee683;
+          border-radius: 0;
+          box-shadow: 3px 3px 0 #146641;
+          font-family: var(--font-pixel), var(--font-serif);
+          font-size: 12.5px;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          color: #1ee683;
+          text-shadow: 0 2px 0 rgba(7, 9, 13, 0.92);
+          animation: sbRecordEnter 0.28s steps(3, end), sbRecordPulse 0.9s steps(2, end) 0.28s infinite;
         }
         .sb-dot {
           width: 7px;
@@ -1731,10 +2013,61 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           letter-spacing: 0.14em;
           border-radius: 0;
         }
+        .sb-kbd-hint {
+          margin-top: 12px;
+          font-family: var(--font-pixel);
+          font-size: 10.5px;
+          letter-spacing: 0.14em;
+          color: #909cb0;
+        }
 
         @keyframes sbUrgentBlink {
           0%, 100% { opacity: 1; }
           50% { opacity: 0.45; }
+        }
+        @keyframes sbComboPunch {
+          0% {
+            transform: scale(1.24);
+            color: #ffffff;
+          }
+          100% {
+            transform: scale(1);
+          }
+        }
+        @keyframes sbComboHot {
+          0% {
+            transform: scale(1.38) translateY(-1px);
+            text-shadow: 2px 2px 0 rgba(7, 9, 13, 0.9);
+          }
+          50% {
+            transform: scale(1.16);
+          }
+          100% {
+            transform: scale(1);
+            text-shadow: none;
+          }
+        }
+        @keyframes sbRecordEnter {
+          0% {
+            transform: scale(1.14);
+            background: rgba(30, 230, 131, 0.36);
+            color: #f4f7fb;
+          }
+          100% {
+            transform: scale(1);
+          }
+        }
+        @keyframes sbRecordPulse {
+          0%, 100% {
+            border-color: #1ee683;
+            color: #1ee683;
+            box-shadow: 3px 3px 0 #146641;
+          }
+          50% {
+            border-color: #f4f7fb;
+            color: #f4f7fb;
+            box-shadow: 3px 3px 0 #1ee683;
+          }
         }
 
         @media (max-width: 780px) {
@@ -1752,6 +2085,98 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
           }
           .sb-metric-cell {
             padding: 8px 12px;
+          }
+        }
+
+        @media (max-width: 640px) {
+          .sb-hud-secondary {
+            display: none;
+          }
+          .sb-hud {
+            gap: 7px;
+            max-width: 100%;
+          }
+          .sb-hud-item {
+            gap: 4px;
+          }
+          .sb-hud-key {
+            font-size: 9px;
+            letter-spacing: 0.06em;
+          }
+          .sb-hud-val {
+            font-size: 12px;
+            min-width: 0;
+            letter-spacing: 0.03em;
+          }
+          .sb-hud-restart {
+            font-size: 11px;
+            letter-spacing: 0.04em;
+          }
+          .fs-topbar:has(.sb-hud) {
+            padding: 0 10px;
+            gap: 8px;
+          }
+          .fs-topbar:has(.sb-hud) > div:first-child {
+            gap: 8px !important;
+          }
+          .fs-topbar:has(.sb-hud) .fs-back-btn {
+            font-size: 12px;
+            gap: 5px;
+            white-space: nowrap;
+            flex-shrink: 0;
+          }
+          .fs-topbar:has(.sb-hud) .fs-title-block {
+            gap: 6px;
+            min-width: 0;
+          }
+          .fs-topbar:has(.sb-hud) .fs-title {
+            font-size: 13px;
+            letter-spacing: 0.06em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .sb-veil {
+            padding: 18px 16px;
+          }
+          .sb-lead {
+            font-size: 13px;
+            margin-bottom: 20px;
+          }
+          .sb-legend {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            width: 100%;
+            max-width: 340px;
+            margin-bottom: 20px;
+          }
+          .sb-legend-cell {
+            padding: 10px 10px;
+            border-right: 1px solid rgba(244, 247, 251, 0.14);
+            border-bottom: 1px solid rgba(244, 247, 251, 0.14);
+          }
+          .sb-legend-cell:nth-child(2n) {
+            border-right: none;
+          }
+          .sb-legend-cell:nth-last-child(-n + 2) {
+            border-bottom: none;
+          }
+          .sb-record-banner {
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            padding: 6px 12px;
+          }
+          .sb-kbd-hint {
+            display: none;
+          }
+        }
+
+        @media (max-width: 460px) {
+          .sb-hud-restart-text {
+            display: none;
+          }
+          .fs-topbar:has(.sb-hud) .fs-back-btn span:last-child {
+            display: none;
           }
         }
       `}</style>
@@ -1839,21 +2264,23 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
                 开始打雪仗
               </button>
             </div>
+            <div className="sb-kbd-hint">SPACE / ENTER · 开始挑战</div>
           </div>
         )}
 
         {/* Full-bleed transparent dark finish overlay — ZERO popup box */}
         {phase === 'finished' && summary && (
           <div className="sb-veil">
-            <div className={`sb-kicker${summary.isNewRecord ? ' emerald' : ''}`}>
-              <span
-                className="sb-dot"
-                style={{ background: summary.isNewRecord ? '#1ee683' : '#d62839' }}
-              />
-              <span>
-                {summary.isNewRecord ? 'NEW RECORD // 刷新最高纪录' : 'TIME UP // 30 秒靶场结算'}
-              </span>
-            </div>
+            {summary.isNewRecord ? (
+              <div className="sb-record-banner" role="status">
+                ★ NEW RECORD · 刷新最高纪录 ★
+              </div>
+            ) : (
+              <div className="sb-kicker">
+                <span className="sb-dot" style={{ background: '#d62839' }} />
+                <span>TIME UP // 30 秒靶场结算</span>
+              </div>
+            )}
 
             <div className="sb-final-score">
               <span
@@ -1900,10 +2327,16 @@ export const SnowballFightModal: FC<SnowballFightModalProps> = ({
               <button type="button" className="px-btn crimson sb-cta-btn" onClick={startGame}>
                 再来一局
               </button>
-              <button type="button" className="px-btn ghost sb-cta-btn" onClick={onClose}>
+              <button
+                type="button"
+                className="px-btn ghost sb-cta-btn"
+                data-sb-close="true"
+                onClick={onClose}
+              >
                 返回小屋
               </button>
             </div>
+            <div className="sb-kbd-hint">SPACE / ENTER · 快速重开</div>
           </div>
         )}
       </div>

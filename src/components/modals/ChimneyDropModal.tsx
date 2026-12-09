@@ -148,6 +148,8 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
   playSfx,
 }) => {
   const [phase, setPhase] = useState<GamePhase>('ready');
+  const [prevBest, setPrevBest] = useState<number>(highScore);
+  const [altPress, setAltPress] = useState<'up' | 'down' | null>(null);
   const [hud, setHud] = useState<HudStats>({
     timeLeft: ROUND_SECONDS,
     delivered: 0,
@@ -163,6 +165,8 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
   const phaseRef = useRef<GamePhase>('ready');
   const finishedRef = useRef<boolean>(false);
   const keysRef = useRef({ up: false, down: false });
+  const highScoreRef = useRef<number>(highScore);
+  const prevBestRef = useRef<number>(highScore);
 
   const playSfxRef = useRef(playSfx);
   const onFinishRef = useRef(onFinish);
@@ -170,7 +174,8 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
   useEffect(() => {
     playSfxRef.current = playSfx;
     onFinishRef.current = onFinish;
-  }, [playSfx, onFinish]);
+    highScoreRef.current = highScore;
+  }, [playSfx, onFinish, highScore]);
 
   const simRef = useRef({
     timeLeft: ROUND_SECONDS,
@@ -256,6 +261,12 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
     playSfxRef.current('ui_click');
     const sim = simRef.current;
     finishedRef.current = false;
+    prevBestRef.current = highScoreRef.current;
+    setPrevBest(prevBestRef.current);
+    keysRef.current.up = false;
+    keysRef.current.down = false;
+    setAltPress(null);
+
     sim.timeLeft = ROUND_SECONDS;
     sim.elapsed = 0;
     sim.delivered = 0;
@@ -320,10 +331,31 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
     }
   }, []);
 
-  // Keyboard controls: Space drops gift, ArrowUp/Down or W/S tweaks sleigh altitude
+  // Keyboard controls: Space/Enter start or replay on ready/finished; Space drops & ↑↓/WS adjusts altitude while playing
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (phaseRef.current !== 'playing') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (phaseRef.current === 'ready' || phaseRef.current === 'finished') {
+        if (!e.repeat && (e.code === 'Space' || e.key === ' ' || e.key === 'Enter')) {
+          if (target && target.tagName === 'BUTTON' && target.closest('[role="dialog"]')) {
+            return;
+          }
+          e.preventDefault();
+          startRound();
+        }
+        return;
+      }
+
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         if (!e.repeat) {
@@ -346,13 +378,21 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
       }
     };
 
+    const onBlur = () => {
+      keysRef.current.up = false;
+      keysRef.current.down = false;
+      setAltPress(null);
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [dropPresent]);
+  }, [dropPresent, startRound]);
 
   // Dynamic ResizeObserver + 60fps Canvas Loop
   useEffect(() => {
@@ -895,6 +935,9 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
 
         if (sim.timeLeft <= 0) {
           sim.timeLeft = 0;
+          keysRef.current.up = false;
+          keysRef.current.down = false;
+          setAltPress(null);
           phaseRef.current = 'finished';
           setPhase('finished');
           syncHudNow();
@@ -1047,6 +1090,47 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
         pop.y -= 34 * dt;
       }
 
+      // Predict whether a present dropped right now lands inside an undelivered chimney rim
+      let lockedHouse: House | null = null;
+      let lockedHitTime = 0;
+      if (phaseRef.current === 'playing') {
+        const dropX = sleighX - 10;
+        const dropY = sim.sleighY + 14;
+        const dropVx = Math.max(96, scrollSpeed * 0.56);
+        const dropVy0 = 30;
+        let bestCenterDist = Number.POSITIVE_INFINITY;
+
+        for (const house of sim.houses) {
+          if (house.delivered) continue;
+          const currentCLeft = house.x + house.chimneyOffsetX;
+          const currentCRight = currentCLeft + house.chimneyW;
+          if (currentCRight < 0 || currentCLeft > w + 24) continue;
+
+          const roofY = groundY - house.bodyHeight;
+          const cTop = roofY - house.chimneyH;
+          const dy = cTop - dropY;
+          if (dy <= 0) continue;
+
+          const disc = dropVy0 * dropVy0 + 2 * gravity * dy;
+          const tHit = (-dropVy0 + Math.sqrt(disc)) / gravity;
+          if (tHit <= 0) continue;
+
+          const impactX = dropX + dropVx * tHit;
+          const futureHouseX = house.x - scrollSpeed * tHit;
+          const futureCLeft = futureHouseX + house.chimneyOffsetX - 6;
+          const futureCRight = futureHouseX + house.chimneyOffsetX + house.chimneyW + 6;
+
+          if (impactX >= futureCLeft && impactX <= futureCRight) {
+            const centerDist = Math.abs(impactX - (futureCLeft + futureCRight) * 0.5);
+            if (centerDist < bestCenterDist) {
+              bestCenterDist = centerDist;
+              lockedHouse = house;
+              lockedHitTime = tHit;
+            }
+          }
+        }
+      }
+
       // ==================== RENDER FULLSCREEN TELESCOPE NIGHT SKY ====================
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -1085,6 +1169,69 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
         drawHouse(ctx, house, groundY, sim.elapsed);
       }
 
+      // Crisp stepped emerald/white pixel lock-on bracket around predicted chimney rim
+      if (lockedHouse) {
+        const roofY = Math.round(groundY - lockedHouse.bodyHeight);
+        const cx = Math.round(lockedHouse.x + lockedHouse.chimneyOffsetX);
+        const cy = Math.round(roofY - lockedHouse.chimneyH);
+        const cw = lockedHouse.chimneyW;
+        const stepPulse = Math.floor(sim.elapsed * 9) % 2 === 0 ? 0 : 2;
+        const padX = 9 + stepPulse;
+        const padTop = 9 + stepPulse;
+        const padBot = 10 + Math.round(stepPulse * 0.5);
+
+        const left = cx - padX;
+        const right = cx + cw + padX;
+        const top = cy - padTop;
+        const bottom = cy + padBot;
+        const arm = 10;
+
+        ctx.save();
+        // 1px midnight black outline under emerald corner brackets for crisp contrast
+        ctx.fillStyle = '#07090d';
+        ctx.fillRect(left - 1, top - 1, arm + 2, 4);
+        ctx.fillRect(left - 1, top - 1, 4, arm + 2);
+        ctx.fillRect(right - arm - 1, top - 1, arm + 2, 4);
+        ctx.fillRect(right - 3, top - 1, 4, arm + 2);
+        ctx.fillRect(left - 1, bottom - 3, arm + 2, 4);
+        ctx.fillRect(left - 1, bottom - arm - 1, 4, arm + 2);
+        ctx.fillRect(right - arm - 1, bottom - 3, arm + 2, 4);
+        ctx.fillRect(right - 3, bottom - arm - 1, 4, arm + 2);
+
+        // Stepped emerald corner brackets
+        ctx.fillStyle = '#1ee683';
+        ctx.fillRect(left, top, arm, 2);
+        ctx.fillRect(left, top, 2, arm);
+        ctx.fillRect(right - arm, top, arm, 2);
+        ctx.fillRect(right - 2, top, 2, arm);
+        ctx.fillRect(left, bottom - 2, arm, 2);
+        ctx.fillRect(left, bottom - arm, 2, arm);
+        ctx.fillRect(right - arm, bottom - 2, arm, 2);
+        ctx.fillRect(right - 2, bottom - arm, 2, arm);
+
+        // Crisp Snow-White inner corner pips
+        ctx.fillStyle = '#f4f7fb';
+        ctx.fillRect(left + 2, top + 2, 2, 2);
+        ctx.fillRect(right - 4, top + 2, 2, 2);
+        ctx.fillRect(left + 2, bottom - 4, 2, 2);
+        ctx.fillRect(right - 4, bottom - 4, 2, 2);
+
+        // Subtle emerald lock-on rim bar across chimney mouth
+        ctx.fillStyle = 'rgba(30, 230, 131, 0.58)';
+        ctx.fillRect(cx - 2, cy - 2, cw + 4, 2);
+
+        // Crisp pixel [ LOCK ] tag cleanly positioned above rim (and above VIP +50 when VIP)
+        const labelY = lockedHouse.isVip ? cy - 28 : top - 6;
+        ctx.font = 'bold 10px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#07090d';
+        ctx.fillText('[ LOCK ]', Math.round(cx + cw / 2) + 1, labelY + 1);
+        ctx.fillStyle = stepPulse === 0 ? '#1ee683' : '#f4f7fb';
+        ctx.fillText('[ LOCK ]', Math.round(cx + cw / 2), labelY);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+
       // Crisp Snowy Ground Floor
       ctx.fillStyle = '#151a24';
       ctx.fillRect(0, groundY, w, h - groundY);
@@ -1093,16 +1240,26 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
       ctx.fillStyle = '#909cb0';
       ctx.fillRect(0, groundY + 5, w, 2);
 
-      // Subtle ballistic arc preview dots under sleigh while playing
+      // Ballistic arc preview dots under sleigh while playing (turns emerald #1ee683 on lock-on)
       if (phaseRef.current === 'playing') {
         const previewVx = Math.max(96, scrollSpeed * 0.56);
-        for (let step = 1; step <= 5; step++) {
-          const t = step * 0.11;
+        const dotCount = lockedHouse ? 6 : 5;
+        const maxT = lockedHouse ? Math.min(lockedHitTime * 0.88, 0.72) : 0.55;
+        for (let step = 1; step <= dotCount; step++) {
+          const t = (step / dotCount) * maxT;
           const px = sleighX - 10 + previewVx * t;
           const py = sim.sleighY + 14 + 30 * t + 0.5 * gravity * t * t;
           if (py < groundY - 12) {
-            ctx.fillStyle = `rgba(244, 247, 251, ${(0.36 - step * 0.05).toFixed(2)})`;
-            ctx.fillRect(Math.round(px - 1), Math.round(py - 1), 3, 3);
+            if (lockedHouse) {
+              const alpha = Math.max(0.48, 0.94 - step * 0.07);
+              ctx.fillStyle = `rgba(30, 230, 131, ${alpha.toFixed(2)})`;
+              ctx.fillRect(Math.round(px - 2), Math.round(py - 2), 4, 4);
+              ctx.fillStyle = 'rgba(244, 247, 251, 0.88)';
+              ctx.fillRect(Math.round(px - 1), Math.round(py - 1), 2, 2);
+            } else {
+              ctx.fillStyle = `rgba(244, 247, 251, ${(0.36 - step * 0.05).toFixed(2)})`;
+              ctx.fillRect(Math.round(px - 1), Math.round(py - 1), 3, 3);
+            }
           }
         }
       }
@@ -1165,7 +1322,7 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
       // Subtle Balcony Telescope Reticle Markings along edges
       const m = 18;
       const bracketLen = 18;
-      ctx.fillStyle = 'rgba(244, 247, 251, 0.28)';
+      ctx.fillStyle = lockedHouse ? 'rgba(30, 230, 131, 0.55)' : 'rgba(244, 247, 251, 0.28)';
       // Four crisp optical corner brackets
       ctx.fillRect(m, m, bracketLen, 2);
       ctx.fillRect(m, m, 2, bracketLen);
@@ -1181,7 +1338,7 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
       for (let ty = Math.round(h * 0.14); ty <= Math.round(h * 0.44); ty += 16) {
         ctx.fillRect(m + 2, ty, 6, 1);
       }
-      ctx.fillStyle = '#f4f7fb';
+      ctx.fillStyle = lockedHouse ? '#1ee683' : '#f4f7fb';
       ctx.fillRect(m + 2, Math.round(sim.sleighY), 12, 2);
 
       rafRef.current = requestAnimationFrame(tick);
@@ -1198,69 +1355,56 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
   }, [createHouseAt, seedVillage, syncHudNow]);
 
   const displayBest = Math.max(highScore, hud.score);
+  const isNewRecord = hud.score > prevBest && hud.score > 0;
   const rank = getPilotRank(hud.delivered, hud.score);
   const unlockedNow = hud.delivered >= UNLOCK_DELIVERED;
 
   const flightHud = (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        fontFamily: 'var(--font-pixel)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>TIME</span>
+    <div className="ch-hud">
+      <div className="ch-hud-item">
+        <span className="ch-hud-label">TIME</span>
         <span
+          className="ch-hud-val ch-hud-time"
           style={{
-            fontSize: 14,
             color: phase === 'playing' && hud.timeLeft <= 8 ? '#f23f50' : '#f4f7fb',
-            minWidth: 48,
           }}
         >
           {hud.timeLeft.toFixed(1)}s
         </span>
       </div>
 
-      <span aria-hidden="true" style={{ width: 1, height: 16, background: 'var(--c-line)' }} />
+      <span className="ch-hud-div" aria-hidden="true" />
 
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>DELIVERED</span>
-        <span style={{ fontSize: 14, color: unlockedNow ? '#1ee683' : '#f4f7fb' }}>
+      <div className="ch-hud-item">
+        <span className="ch-hud-label">DELIVERED</span>
+        <span className="ch-hud-val" style={{ color: unlockedNow ? '#1ee683' : '#f4f7fb' }}>
           {hud.delivered}/{UNLOCK_DELIVERED}
         </span>
       </div>
 
-      <span aria-hidden="true" style={{ width: 1, height: 16, background: 'var(--c-line)' }} />
+      <span className="ch-hud-div" aria-hidden="true" />
 
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>SCORE</span>
-        <span style={{ fontSize: 14, color: '#f4f7fb' }}>{hud.score}</span>
+      <div className="ch-hud-item">
+        <span className="ch-hud-label">SCORE</span>
+        <span className="ch-hud-val" style={{ color: '#f4f7fb' }}>
+          {hud.score}
+        </span>
       </div>
 
-      <span
-        className="ch-hud-secondary"
-        aria-hidden="true"
-        style={{ width: 1, height: 16, background: 'var(--c-line)' }}
-      />
+      <span className="ch-hud-div ch-hud-secondary" aria-hidden="true" />
 
-      <div className="ch-hud-secondary" style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>STREAK</span>
-        <span style={{ fontSize: 14, color: hud.streak >= 3 ? '#1ee683' : '#909cb0' }}>
+      <div className="ch-hud-item ch-hud-secondary">
+        <span className="ch-hud-label">STREAK</span>
+        <span className="ch-hud-val" style={{ color: hud.streak >= 3 ? '#1ee683' : '#909cb0' }}>
           x{hud.streak}
         </span>
       </div>
 
-      <span
-        className="ch-hud-secondary"
-        aria-hidden="true"
-        style={{ width: 1, height: 16, background: 'var(--c-line)' }}
-      />
+      <span className="ch-hud-div ch-hud-secondary" aria-hidden="true" />
 
-      <div className="ch-hud-secondary" style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 10, color: 'var(--c-mist)' }}>BEST</span>
-        <span style={{ fontSize: 14, color: displayBest > 0 ? '#1ee683' : '#f4f7fb' }}>
+      <div className="ch-hud-item ch-hud-secondary">
+        <span className="ch-hud-label">BEST</span>
+        <span className="ch-hud-val" style={{ color: displayBest > 0 ? '#1ee683' : '#f4f7fb' }}>
           {displayBest}
         </span>
       </div>
@@ -1276,6 +1420,95 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
       rightSlot={flightHud}
     >
       <style>{`
+        .ch-hud {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          font-family: var(--font-pixel);
+        }
+        .ch-hud-item {
+          display: flex;
+          align-items: baseline;
+          gap: 6px;
+        }
+        .ch-hud-label {
+          font-size: 10px;
+          color: var(--c-mist);
+        }
+        .ch-hud-val {
+          font-size: 14px;
+        }
+        .ch-hud-time {
+          min-width: 48px;
+        }
+        .ch-hud-div {
+          width: 1px;
+          height: 16px;
+          background: var(--c-line);
+          flex-shrink: 0;
+        }
+        .ch-overlay {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 28px;
+          padding: 28px 24px;
+          text-align: center;
+          overflow-y: auto;
+        }
+        .ch-record-banner {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 16px;
+          border: 1px solid #1ee683;
+          background: rgba(20, 102, 65, 0.28);
+          color: #1ee683;
+          font-family: var(--font-pixel), var(--font-serif);
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.16em;
+        }
+        .ch-touch-alt {
+          display: none;
+          position: absolute;
+          right: 16px;
+          bottom: 26px;
+          z-index: 4;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .ch-touch-alt-btn {
+          min-width: 78px;
+          padding: 10px 12px;
+          border: 2px solid rgba(244, 247, 251, 0.56);
+          background: rgba(7, 9, 13, 0.78);
+          color: #f4f7fb;
+          font-family: var(--font-pixel), var(--font-serif);
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          line-height: 1;
+          cursor: pointer;
+          user-select: none;
+          -webkit-user-select: none;
+          touch-action: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+        }
+        .ch-touch-alt-btn.active {
+          border-color: #1ee683;
+          background: rgba(20, 102, 65, 0.56);
+          color: #1ee683;
+        }
+        .ch-touch-hint {
+          display: none;
+        }
         .ch-brief-row {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1312,9 +1545,27 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
         .ch-stat-cell:last-child {
           border-right: none;
         }
+        @media (max-width: 780px), (pointer: coarse) {
+          .ch-touch-alt {
+            display: flex;
+          }
+          .ch-desktop-legend {
+            display: none !important;
+          }
+          .ch-touch-hint {
+            display: inline-flex;
+          }
+        }
         @media (max-width: 780px) {
+          .ch-hud {
+            gap: 10px;
+          }
           .ch-hud-secondary {
             display: none !important;
+          }
+          .ch-overlay {
+            gap: 18px;
+            padding: 18px 16px;
           }
           .ch-brief-row {
             grid-template-columns: 1fr;
@@ -1322,16 +1573,78 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
           .ch-brief-cell {
             border-right: none;
             border-bottom: 1px solid var(--c-line);
-            padding: 14px 12px;
+            padding: 12px 10px;
+            gap: 6px;
+          }
+          .ch-brief-cell:last-child {
+            border-bottom: none;
           }
           .ch-stats-row {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
           .ch-stat-cell {
             border-bottom: 1px solid var(--c-line);
+            padding: 14px 10px;
           }
           .ch-stat-cell:nth-child(2n) {
             border-right: none;
+          }
+          .ch-stat-cell:nth-last-child(-n+2) {
+            border-bottom: none;
+          }
+        }
+        @media (max-width: 560px) {
+          .fs-stage[aria-label="望远镜 · 烟囱空投"] .fs-topbar {
+            padding: 0 10px;
+            gap: 8px;
+            overflow: hidden;
+          }
+          .fs-stage[aria-label="望远镜 · 烟囱空投"] .fs-topbar > div:first-child {
+            gap: 8px !important;
+            overflow: hidden;
+          }
+          .fs-stage[aria-label="望远镜 · 烟囱空投"] .fs-back-btn {
+            gap: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            flex-shrink: 0;
+          }
+          .fs-stage[aria-label="望远镜 · 烟囱空投"] .fs-back-btn > span:first-child {
+            font-size: 10px !important;
+          }
+          .fs-stage[aria-label="望远镜 · 烟囱空投"] .fs-title-block {
+            gap: 5px;
+            min-width: 0;
+            overflow: hidden;
+          }
+          .fs-stage[aria-label="望远镜 · 烟囱空投"] .fs-title {
+            font-size: 11.5px;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .ch-hud {
+            gap: 6px;
+          }
+          .ch-hud-item {
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 1px;
+            line-height: 1.05;
+          }
+          .ch-hud-label {
+            font-size: 7.5px;
+          }
+          .ch-hud-val {
+            font-size: 11.5px;
+          }
+          .ch-hud-time {
+            min-width: 36px;
+            text-align: right;
+          }
+          .ch-hud-div {
+            height: 20px;
           }
         }
       `}</style>
@@ -1376,9 +1689,10 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
           }}
         />
 
-        {/* Minimal Unobtrusive Controls Legend During Flight */}
+        {/* Minimal Unobtrusive Controls Legend During Flight (Desktop) */}
         {phase === 'playing' && (
           <div
+            className="ch-desktop-legend"
             aria-hidden="true"
             style={{
               position: 'absolute',
@@ -1401,21 +1715,104 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
           </div>
         )}
 
+        {/* Compact Mobile Touch Hint (Tap anywhere on canvas to drop) */}
+        {phase === 'playing' && (
+          <div
+            className="ch-touch-hint"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 22,
+              bottom: 32,
+              pointerEvents: 'none',
+              fontFamily: 'var(--font-pixel)',
+              fontSize: 10,
+              letterSpacing: '0.08em',
+              color: 'rgba(244, 247, 251, 0.7)',
+              textShadow: '0 2px 0 #07090d',
+            }}
+          >
+            点击画面空投 · 瞄准 [ LOCK ]
+          </div>
+        )}
+
+        {/* Compact Frameless Right-Edge Pixel Altitude Controls for Touch / Narrow Screens */}
+        {phase === 'playing' && (
+          <div
+            className="ch-touch-alt"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className={`ch-touch-alt-btn${altPress === 'up' ? ' active' : ''}`}
+              aria-label="升高雪橇"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                keysRef.current.up = true;
+                keysRef.current.down = false;
+                setAltPress('up');
+              }}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                keysRef.current.up = false;
+                setAltPress((prev) => (prev === 'up' ? null : prev));
+              }}
+              onPointerCancel={(e) => {
+                e.stopPropagation();
+                keysRef.current.up = false;
+                setAltPress((prev) => (prev === 'up' ? null : prev));
+              }}
+              onLostPointerCapture={() => {
+                keysRef.current.up = false;
+                setAltPress((prev) => (prev === 'up' ? null : prev));
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span>▲</span>
+              <span>升高</span>
+            </button>
+            <button
+              type="button"
+              className={`ch-touch-alt-btn${altPress === 'down' ? ' active' : ''}`}
+              aria-label="降低雪橇"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                keysRef.current.down = true;
+                keysRef.current.up = false;
+                setAltPress('down');
+              }}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                keysRef.current.down = false;
+                setAltPress((prev) => (prev === 'down' ? null : prev));
+              }}
+              onPointerCancel={(e) => {
+                e.stopPropagation();
+                keysRef.current.down = false;
+                setAltPress((prev) => (prev === 'down' ? null : prev));
+              }}
+              onLostPointerCapture={() => {
+                keysRef.current.down = false;
+                setAltPress((prev) => (prev === 'down' ? null : prev));
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span>▼</span>
+              <span>降低</span>
+            </button>
+          </div>
+        )}
+
         {/* ==================== FULL-BLEED FRAMELESS START OVERLAY ==================== */}
         {phase === 'ready' && (
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(7, 9, 13, 0.84)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 30,
-              padding: '28px 24px',
-              textAlign: 'center',
-            }}
+            className="ch-overlay"
+            style={{ background: 'rgba(7, 9, 13, 0.84)' }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
               <span
@@ -1496,46 +1893,52 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
                   style={{
                     width: 18,
                     height: 18,
-                    border: '2px solid #f4f7fb',
+                    border: '2px solid #1ee683',
                     display: 'inline-block',
                   }}
                 />
                 <span style={{ fontSize: 15, fontWeight: 700, color: '#f4f7fb', letterSpacing: '0.08em' }}>
-                  操控方式
+                  锁定空投
                 </span>
-                <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 11, color: 'var(--c-mist)' }}>
-                  CLICK / SPACE · ↑↓ W S
+                <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 11, color: '#1ee683' }}>
+                  [ LOCK ] 亮起即投 · ↑↓ 调高
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              className="px-btn crimson"
-              onClick={startRound}
-              style={{ padding: '15px 54px', fontSize: 16, letterSpacing: '0.18em' }}
-            >
-              起飞派送
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <button
+                type="button"
+                className="px-btn crimson"
+                onClick={startRound}
+                style={{ padding: '15px 54px', fontSize: 16, letterSpacing: '0.18em' }}
+              >
+                起飞派送
+              </button>
+              <span
+                style={{
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 10,
+                  letterSpacing: '0.14em',
+                  color: 'var(--c-mist)',
+                }}
+              >
+                SPACE / ENTER 快速起飞
+              </span>
+            </div>
           </div>
         )}
 
         {/* ==================== FULL-BLEED FRAMELESS FINISH OVERLAY ==================== */}
         {phase === 'finished' && (
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(7, 9, 13, 0.9)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 28,
-              padding: '28px 24px',
-              textAlign: 'center',
-            }}
+            className="ch-overlay"
+            style={{ background: 'rgba(7, 9, 13, 0.9)' }}
           >
+            {isNewRecord && (
+              <div className="ch-record-banner">★ NEW RECORD · 刷新空投纪录 ★</div>
+            )}
+
             <span
               style={{
                 fontFamily: 'var(--font-pixel)',
@@ -1596,7 +1999,13 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
                 <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 10, color: 'var(--c-mist)' }}>
                   BEST SCORE
                 </span>
-                <span style={{ fontFamily: 'var(--font-pixel)', fontSize: 28, color: '#f4f7fb' }}>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: 28,
+                    color: isNewRecord ? '#1ee683' : '#f4f7fb',
+                  }}
+                >
                   {displayBest}
                 </span>
               </div>
@@ -1616,23 +2025,35 @@ export const ChimneyDropModal: FC<ChimneyDropModalProps> = ({
                 : `本趟送达 ${hud.delivered} 个烟囱 · 再送达 ${UNLOCK_DELIVERED - hud.delivered} 个即可解锁「驯鹿铃铛挂饰」`}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 6 }}>
-              <button
-                type="button"
-                className="px-btn crimson"
-                onClick={startRound}
-                style={{ padding: '13px 40px', fontSize: 15 }}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 14 }}>
+                <button
+                  type="button"
+                  className="px-btn crimson"
+                  onClick={startRound}
+                  style={{ padding: '13px 40px', fontSize: 15 }}
+                >
+                  再飞一趟
+                </button>
+                <button
+                  type="button"
+                  className="px-btn ghost"
+                  onClick={onClose}
+                  style={{ padding: '13px 36px', fontSize: 15 }}
+                >
+                  回到阳台
+                </button>
+              </div>
+              <span
+                style={{
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 10,
+                  letterSpacing: '0.14em',
+                  color: 'var(--c-mist)',
+                }}
               >
-                再飞一趟
-              </button>
-              <button
-                type="button"
-                className="px-btn ghost"
-                onClick={onClose}
-                style={{ padding: '13px 36px', fontSize: 15 }}
-              >
-                回到阳台
-              </button>
+                SPACE / ENTER 再飞一趟
+              </span>
             </div>
           </div>
         )}

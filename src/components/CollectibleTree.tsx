@@ -60,7 +60,7 @@ const STAR_SPARKLES: readonly StarSparkle[] = [
 ];
 
 /** Crisp 9x9 authentic 16-bit pixel-art ornament glyphs (Zero OS emojis on tree!) */
-const PixelOrnamentGlyph: React.FC<{ id: OrnamentId }> = ({ id }) => {
+export const PixelOrnamentGlyph: React.FC<{ id: OrnamentId }> = ({ id }) => {
   switch (id) {
     case 'snowman':
       return (
@@ -548,13 +548,30 @@ export const CollectibleTree: React.FC<CollectibleTreeProps> = ({
                   <>
                     <span
                       style={{
-                        display: 'block',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
                         fontWeight: 700,
                         letterSpacing: '0.04em',
                         color: '#f4f7fb',
                       }}
                     >
-                      {orn.icon} {orn.name}
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: '14px',
+                          height: '14px',
+                          padding: '2px',
+                          backgroundColor: badgeBg,
+                          border: '1px solid rgba(244, 247, 251, 0.35)',
+                          display: 'inline-grid',
+                          placeItems: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <PixelOrnamentGlyph id={orn.id} />
+                      </span>
+                      <span>{orn.name}</span>
                     </span>
                     <span
                       style={{

@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { ORNAMENTS } from '../../data/friends';
 import type { OrnamentId } from '../../types';
+import { PixelOrnamentGlyph } from '../CollectibleTree';
 import { FullscreenShell } from '../fullscreen/FullscreenShell';
 
 interface TreeCollectionModalProps {
@@ -25,6 +26,16 @@ const ORNAMENT_BADGE_ACCENT: Record<OrnamentId, string> = {
   gingerbread: '#d62839',
   gamepad: '#1ee683',
   reindeer_bell: '#1ee683',
+  firework_star: '#d62839',
+};
+
+const ORNAMENT_BADGE_BG: Record<OrnamentId, '#07090d' | '#d62839' | '#146641' | '#f4f7fb'> = {
+  snowman: '#07090d',
+  snowflake: '#146641',
+  cat_dog: '#d62839',
+  gingerbread: '#d62839',
+  gamepad: '#146641',
+  reindeer_bell: '#f4f7fb',
   firework_star: '#d62839',
 };
 
@@ -190,11 +201,76 @@ export const TreeCollectionModal: FC<TreeCollectionModalProps> = ({
             </span>
           </div>
 
+          {/* Crisp Full-Width Emerald-and-Crimson Celebration Ribbon When All 7 Collected */}
+          {allCollected && (
+            <div
+              role="status"
+              style={{
+                marginTop: 22,
+                marginBottom: 8,
+                width: '100%',
+                padding: '16px 20px',
+                borderRadius: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 14,
+                background:
+                  'linear-gradient(90deg, rgba(20, 102, 65, 0.34) 0%, #10141c 52%, rgba(214, 40, 57, 0.28) 100%)',
+                borderTop: '2px solid #1ee683',
+                borderBottom: '2px solid #d62839',
+                borderLeft: '6px solid #1ee683',
+                borderRight: '6px solid #d62839',
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: 'var(--font-pixel), var(--font-serif)',
+                  fontSize: 'clamp(12px, 1.45vw, 14px)',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  lineHeight: 1.55,
+                  color: '#f4f7fb',
+                }}
+              >
+                <span style={{ color: '#1ee683' }}>★</span>{' '}
+                ALL 7 ORNAMENTS COLLECTED · 客厅大圣诞树顶星已完全点亮{' '}
+                <span style={{ color: '#f23f50' }}>★</span>
+              </span>
+
+              <button
+                type="button"
+                className="px-btn emerald"
+                style={{
+                  padding: '8px 18px',
+                  fontSize: 13,
+                  letterSpacing: '0.1em',
+                  flexShrink: 0,
+                }}
+                onClick={() => {
+                  onClose();
+                  onOpenPosterCard();
+                }}
+              >
+                生成纪念明信片 →
+              </button>
+            </div>
+          )}
+
           {/* Clean 2-Column Hairline-Divided List of All 7 Ornaments */}
           <div className="tree-index-grid">
             {ORNAMENTS.map((orn, index) => {
               const unlocked = unlockedOrnaments.includes(orn.id);
               const badgeAccent = ORNAMENT_BADGE_ACCENT[orn.id];
+              const badgeBg = ORNAMENT_BADGE_BG[orn.id];
+              const unlockedBorderColor =
+                badgeBg === '#d62839'
+                  ? '#f23f50'
+                  : badgeBg === '#146641' || badgeBg === '#f4f7fb'
+                    ? '#1ee683'
+                    : '#f4f7fb';
+              const cornerNotchColor = badgeBg === '#d62839' ? '#f4f7fb' : badgeAccent;
 
               return (
                 <div
@@ -207,7 +283,7 @@ export const TreeCollectionModal: FC<TreeCollectionModalProps> = ({
                     borderBottom: '1px solid rgba(244, 247, 251, 0.14)',
                   }}
                 >
-                  {/* Square Crisp Pixel Badge */}
+                  {/* Square Crisp 16-Bit Pixel Badge */}
                   <div
                     style={{
                       position: 'relative',
@@ -217,11 +293,15 @@ export const TreeCollectionModal: FC<TreeCollectionModalProps> = ({
                       flexShrink: 0,
                       display: 'grid',
                       placeItems: 'center',
-                      fontSize: 22,
-                      background: unlocked ? '#10141c' : 'transparent',
+                      background: unlocked ? badgeBg : '#0c1017',
                       border: unlocked
-                        ? `2px solid ${badgeAccent}`
-                        : '1px dashed rgba(244, 247, 251, 0.24)',
+                        ? `2px solid ${unlockedBorderColor}`
+                        : '1px dashed rgba(244, 247, 251, 0.26)',
+                      boxShadow: unlocked
+                        ? badgeBg === '#07090d'
+                          ? 'inset 0 0 0 1px rgba(244, 247, 251, 0.22)'
+                          : 'inset 0 0 0 2px #07090d'
+                        : 'none',
                     }}
                   >
                     {unlocked && (
@@ -233,17 +313,24 @@ export const TreeCollectionModal: FC<TreeCollectionModalProps> = ({
                           right: -2,
                           width: 7,
                           height: 7,
-                          background: badgeAccent,
+                          background: cornerNotchColor,
                         }}
                       />
                     )}
                     <span
+                      className="pixel-art"
                       style={{
-                        filter: unlocked ? 'none' : 'grayscale(1) opacity(0.28)',
-                        lineHeight: 1,
+                        width: 30,
+                        height: 30,
+                        display: 'block',
+                        filter: unlocked
+                          ? 'none'
+                          : orn.id === 'reindeer_bell'
+                            ? 'grayscale(1) invert(0.85) opacity(0.32)'
+                            : 'grayscale(1) opacity(0.32)',
                       }}
                     >
-                      {orn.icon}
+                      <PixelOrnamentGlyph id={orn.id} />
                     </span>
                   </div>
 

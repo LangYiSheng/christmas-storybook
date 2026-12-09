@@ -1,6 +1,7 @@
 import type { PolaroidMemory } from '../types';
 
 export const CUSTOM_MEMORIES_STORAGE_KEY = 'christmas_storybook_custom_memories_v1';
+export const CUSTOM_MEMORIES_EVENT = 'christmas-custom-memories-changed';
 export const MAX_CUSTOM_MEMORIES = 6;
 
 export const PIXEL_LOGICAL_W = 96;
@@ -262,7 +263,6 @@ export function saveCustomMemories(memories: CustomPolaroidMemory[]): SaveMemori
   const capped = memories.slice(0, MAX_CUSTOM_MEMORIES);
   try {
     window.localStorage.setItem(CUSTOM_MEMORIES_STORAGE_KEY, JSON.stringify(capped));
-    return { ok: true };
   } catch (err) {
     const isQuota =
       err instanceof DOMException &&
@@ -277,6 +277,8 @@ export function saveCustomMemories(memories: CustomPolaroidMemory[]): SaveMemori
         : '无法写入本地存储（可能处于无痕模式），请稍后再试。',
     };
   }
+  window.dispatchEvent(new CustomEvent(CUSTOM_MEMORIES_EVENT));
+  return { ok: true };
 }
 
 export function formatDefaultMemoryDate(now = new Date()): string {

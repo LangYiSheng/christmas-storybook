@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, CSSProperties, Dispatch, FC, SetStateAction } from 'react';
 import type { SfxName } from '../../audio/spatialAudio';
-import { encodeCustomCard } from '../../data/friends';
+import { DEFAULT_LETTER, encodeCustomCard } from '../../data/friends';
 import type { FriendLetter } from '../../types';
 import { FullscreenShell } from '../fullscreen/FullscreenShell';
 
@@ -71,7 +71,7 @@ export const LetterModal: FC<LetterModalProps> = ({
   playSfx,
 }) => {
   const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
-  const [mode, setMode] = useState<'read' | 'generator'>(initialMode);
+  const [mode, setMode] = useState<'read' | 'generator' | 'preview'>(initialMode);
   if (initialMode !== prevInitialMode) {
     setPrevInitialMode(initialMode);
     setMode(initialMode);
@@ -195,14 +195,58 @@ export const LetterModal: FC<LetterModalProps> = ({
     );
   };
 
-  const isWhitePaper = mode === 'read' && opened;
+  const canPreviewDraft = Boolean(toName.trim() || bodyText.trim());
+
+  const draftPreviewLetter = useMemo<FriendLetter>(() => {
+    const trimmedTo = toName.trim();
+    const trimmedBody = bodyText.trim();
+    const trimmedFrom = fromName.trim();
+    const trimmedWish = wishText.trim();
+
+    if (trimmedBody) {
+      const displayTo = trimmedTo || '远道而来的好朋友';
+      const paragraphs = trimmedBody
+        .split(/\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      return {
+        id: 'draft_preview',
+        name: displayTo,
+        nickname: `${displayTo} · 专属圣诞信`,
+        badgeText: '实时预览 · 私人火漆定制',
+        greeting: trimmedTo ? `致亲爱的 ${trimmedTo}：` : '致推开这扇木门的好朋友：',
+        paragraphs: paragraphs.length > 0 ? paragraphs : [trimmedBody],
+        signature: trimmedFrom || '想给你一个惊喜的朋友',
+        finaleWish: trimmedWish || `${displayTo}，圣诞快乐！愿你所愿皆成真！`,
+      };
+    }
+
+    const displayTo = trimmedTo || DEFAULT_LETTER.name;
+    return {
+      ...DEFAULT_LETTER,
+      id: 'draft_preview',
+      name: displayTo,
+      nickname: `${displayTo} · 圣诞贵宾`,
+      badgeText: '实时预览 · 圣诞特别邀请函',
+      greeting: trimmedTo ? `致推开木门的好朋友 ${trimmedTo}：` : DEFAULT_LETTER.greeting,
+      signature: trimmedFrom || DEFAULT_LETTER.signature,
+      finaleWish:
+        trimmedWish ||
+        (trimmedTo
+          ? `${trimmedTo}，圣诞快乐！愿冬夜的星光与好运常伴左右！`
+          : DEFAULT_LETTER.finaleWish),
+    };
+  }, [toName, bodyText, fromName, wishText]);
+
+  const isPreviewMode = mode === 'preview';
+  const isWhitePaper = (mode === 'read' && opened) || isPreviewMode;
+  const activeLetter = isPreviewMode ? draftPreviewLetter : letter;
 
   const modeSwitchButton =
     mode === 'read' ? (
       <button
         type="button"
-        className={isWhitePaper ? 'px-btn ink' : 'px-btn ghost'}
-        style={{ padding: '6px 14px', fontSize: 12.5, letterSpacing: '0.08em' }}
+        className={isWhitePaper ? 'px-btn ink letter-top-btn' : 'px-btn ghost letter-top-btn'}
         onClick={() => {
           playSfx('ui_click');
           setMode('generator');
@@ -210,11 +254,21 @@ export const LetterModal: FC<LetterModalProps> = ({
       >
         定制好友链接 →
       </button>
+    ) : isPreviewMode ? (
+      <button
+        type="button"
+        className="px-btn ink letter-top-btn"
+        onClick={() => {
+          playSfx('ui_click');
+          setMode('generator');
+        }}
+      >
+        ← 返回编辑链接
+      </button>
     ) : (
       <button
         type="button"
-        className="px-btn ghost"
-        style={{ padding: '6px 14px', fontSize: 12.5, letterSpacing: '0.08em' }}
+        className="px-btn ghost letter-top-btn"
         onClick={() => {
           playSfx('ui_click');
           setMode('read');
@@ -252,11 +306,19 @@ export const LetterModal: FC<LetterModalProps> = ({
 
   return (
     <FullscreenShell
-      title={mode === 'read' ? '圣诞专属信' : '定制好友链接'}
+      title={
+        mode === 'read'
+          ? '圣诞专属信'
+          : isPreviewMode
+            ? '信件实时预览'
+            : '定制好友链接'
+      }
       subtitle={
         mode === 'read'
           ? letter.nickname
-          : '零后端 URL 加密生成，发给谁就只属于谁'
+          : isPreviewMode
+            ? `${draftPreviewLetter.nickname} · 核对排版后再复制分享`
+            : '零后端 URL 加密生成，发给谁就只属于谁'
       }
       accent="red"
       theme={isWhitePaper ? 'white' : 'dark'}
@@ -264,6 +326,11 @@ export const LetterModal: FC<LetterModalProps> = ({
       rightSlot={modeSwitchButton}
     >
       <style>{`
+        .letter-top-btn {
+          padding: 6px 14px;
+          font-size: 12.5px;
+          letter-spacing: 0.08em;
+        }
         .letter-editorial-input {
           transition: border-bottom-color 0.16s ease;
         }
@@ -283,6 +350,166 @@ export const LetterModal: FC<LetterModalProps> = ({
         .letter-wax-btn:active .letter-wax-seal {
           transform: scale(0.96);
         }
+        .letter-sealed-stage {
+          flex: 1;
+          min-height: 100%;
+          width: 100%;
+          background: #07090d;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: clamp(28px, 6vh, 64px) 20px;
+          gap: 28px;
+        }
+        .letter-dateline {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          font-family: var(--font-pixel);
+          font-size: 11px;
+          letter-spacing: 0.22em;
+          color: #909cb0;
+        }
+        .letter-envelope-btn {
+          position: relative;
+          width: min(580px, 100%);
+          min-height: clamp(300px, 42vh, 360px);
+          padding: 0;
+          border: 2px solid #f4f7fb;
+          border-radius: 0;
+          background: #f4f7fb;
+          color: #07090d;
+          cursor: pointer;
+          overflow: hidden;
+          text-align: left;
+          box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78);
+        }
+        .letter-env-top {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          padding: 28px 28px 0;
+          gap: 16px;
+        }
+        .letter-env-recipient {
+          border-left: 3px solid #d62839;
+          padding-left: 12px;
+          min-width: 0;
+          flex: 1 1 auto;
+        }
+        .letter-env-dispatch {
+          font-family: var(--font-pixel);
+          font-size: 10px;
+          letter-spacing: 0.14em;
+          color: #5a6475;
+        }
+        .letter-env-to {
+          margin-top: 4px;
+          font-family: var(--font-serif);
+          font-size: clamp(16px, 2.2vw, 20px);
+          font-weight: 700;
+          color: #07090d;
+          letter-spacing: 0.06em;
+          line-height: 1.35;
+          word-break: break-word;
+          overflow-wrap: anywhere;
+        }
+        .letter-env-stamp-group {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+        .letter-env-postmark {
+          text-align: right;
+          font-family: var(--font-pixel);
+          font-size: 9.5px;
+          line-height: 1.5;
+          letter-spacing: 0.1em;
+          color: #d62839;
+          border-top: 1px solid #d62839;
+          border-bottom: 1px solid #d62839;
+          padding: 4px 6px;
+          white-space: nowrap;
+        }
+        .letter-env-pine-stamp {
+          width: 42px;
+          height: 48px;
+          background: #146641;
+          border: 2px solid #07090d;
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+        }
+        .letter-env-seal-wrap {
+          position: relative;
+          z-index: 3;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 48px 0 42px;
+        }
+        .letter-wax-seal {
+          width: 96px;
+          height: 96px;
+        }
+        .letter-env-bottom {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          padding: 0 28px 20px;
+          font-family: var(--font-pixel);
+          font-size: 10px;
+          letter-spacing: 0.12em;
+          color: #5a6475;
+        }
+        .letter-sealed-footer {
+          width: min(580px, 100%);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding-top: 4px;
+        }
+        .letter-paper-article {
+          max-width: 660px;
+          width: 100%;
+          margin: 0 auto;
+          padding: clamp(44px, 7.5vh, 88px) 24px clamp(56px, 8vh, 96px);
+        }
+        .letter-paper-hairline {
+          display: flex;
+          align-items: center;
+          margin: 24px 0 40px;
+        }
+        .letter-paper-paragraphs {
+          display: flex;
+          flex-direction: column;
+          gap: 22px;
+          font-family: var(--font-serif);
+          font-size: clamp(15.5px, 1.8vw, 17px);
+          line-height: 2.05;
+          color: #161c26;
+          letter-spacing: 0.02em;
+        }
+        .letter-paper-actions {
+          margin-top: 56px;
+          padding-top: 24px;
+          border-top: 1px solid rgba(7, 9, 13, 0.14);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 16px;
+        }
         .letter-gen-grid {
           display: grid;
           grid-template-columns: minmax(0, 1.15fr) 1px minmax(0, 0.85fr);
@@ -298,6 +525,11 @@ export const LetterModal: FC<LetterModalProps> = ({
           align-self: stretch;
           background: rgba(244, 247, 251, 0.16);
         }
+        .letter-gen-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+        }
         @media (max-width: 880px) {
           .letter-gen-grid {
             grid-template-columns: minmax(0, 1fr);
@@ -308,530 +540,554 @@ export const LetterModal: FC<LetterModalProps> = ({
             height: 1px;
           }
         }
+        @media (max-width: 560px) {
+          .letter-sealed-stage {
+            padding: 20px 14px 28px;
+            gap: 18px;
+          }
+          .letter-dateline {
+            font-size: 9.5px;
+            letter-spacing: 0.14em;
+            gap: 8px;
+          }
+          .letter-envelope-btn {
+            min-height: 292px;
+          }
+          .letter-env-top {
+            padding: 20px 16px 0;
+            gap: 10px;
+          }
+          .letter-env-recipient {
+            border-left-width: 2.5px;
+            padding-left: 9px;
+          }
+          .letter-env-dispatch {
+            font-size: 8.5px;
+            letter-spacing: 0.1em;
+          }
+          .letter-env-to {
+            margin-top: 3px;
+            font-size: 14.5px;
+            letter-spacing: 0.03em;
+          }
+          .letter-env-stamp-group {
+            gap: 6px;
+          }
+          .letter-env-postmark {
+            font-size: 8px;
+            line-height: 1.4;
+            letter-spacing: 0.06em;
+            padding: 3px 4px;
+          }
+          .letter-env-pine-stamp {
+            width: 32px;
+            height: 38px;
+          }
+          .letter-env-pine-stamp svg {
+            width: 16px;
+            height: 20px;
+          }
+          .letter-env-seal-wrap {
+            padding: 34px 0 30px;
+          }
+          .letter-wax-seal {
+            width: 84px;
+            height: 84px;
+          }
+          .letter-env-bottom {
+            padding: 0 16px 18px;
+            font-size: 9px;
+            letter-spacing: 0.08em;
+            flex-wrap: wrap;
+            gap: 6px 10px;
+          }
+          .letter-sealed-footer {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+          }
+          .letter-paper-article {
+            padding: 28px 18px 44px;
+          }
+          .letter-paper-hairline {
+            margin: 18px 0 28px;
+          }
+          .letter-paper-paragraphs {
+            font-size: 15px;
+            line-height: 1.95;
+            gap: 18px;
+          }
+          .letter-paper-actions {
+            margin-top: 36px;
+            gap: 12px;
+          }
+          .letter-paper-actions .px-btn {
+            flex: 1 1 140px;
+            padding: 10px 14px;
+            font-size: 13px;
+          }
+          .letter-gen-grid {
+            padding: 20px 16px 40px;
+            gap: 24px 0;
+          }
+          .letter-gen-actions {
+            gap: 10px;
+          }
+          .letter-gen-actions .px-btn {
+            padding: 10px 12px;
+            font-size: 13px;
+          }
+        }
       `}</style>
 
-      {mode === 'read' ? (
-        !opened ? (
-          /* ===== MODE READ (SEALED): FULLSCREEN NOIR STAGE + SNOW-WHITE ARCHITECTURAL ENVELOPE ===== */
-          <div
+      {mode === 'read' && !opened ? (
+        /* ===== MODE READ (SEALED): FULLSCREEN NOIR STAGE + SNOW-WHITE ARCHITECTURAL ENVELOPE ===== */
+        <div className="letter-sealed-stage">
+          {/* Top whisper dateline in vast negative space */}
+          <div className="letter-dateline">
+            <span style={{ width: 6, height: 6, background: '#d62839', display: 'inline-block' }} />
+            <span>NOIR WINTER POST // DEC 25</span>
+            <span style={{ width: 6, height: 6, background: '#146641', display: 'inline-block' }} />
+          </div>
+
+          {/* Crisp Architectural Snow-White Envelope */}
+          <button
+            type="button"
+            onClick={handleOpenEnvelope}
+            className="letter-wax-btn letter-envelope-btn"
+            aria-label="点击拆信"
             style={{
-              flex: 1,
-              minHeight: '100%',
-              width: '100%',
-              background: '#07090d',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 'clamp(28px, 6vh, 64px) 20px',
-              gap: 28,
+              transform: unfolding ? 'scale(1.035) translateY(-8px)' : 'scale(1)',
+              opacity: unfolding ? 0.45 : 1,
             }}
           >
-            {/* Top whisper dateline in vast negative space */}
+            {/* Diagonal airmail red/green hairline trim (top & bottom) */}
             <div
+              aria-hidden="true"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                fontFamily: 'var(--font-pixel)',
-                fontSize: 11,
-                letterSpacing: '0.22em',
-                color: '#909cb0',
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 7,
+                background:
+                  'repeating-linear-gradient(135deg, #d62839 0 14px, #f4f7fb 14px 26px, #146641 26px 40px, #f4f7fb 40px 52px)',
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: 7,
+                background:
+                  'repeating-linear-gradient(135deg, #d62839 0 14px, #f4f7fb 14px 26px, #146641 26px 40px, #f4f7fb 40px 52px)',
+              }}
+            />
+
+            {/* Architectural Envelope V-Flap Hairlines */}
+            <svg
+              viewBox="0 0 580 210"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 7,
+                left: 0,
+                width: '100%',
+                height: '58%',
+                pointerEvents: 'none',
+                transformOrigin: 'top center',
+                transition: 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
+                transform: unfolding ? 'scaleY(0.16)' : 'scaleY(1)',
               }}
             >
-              <span style={{ width: 6, height: 6, background: '#d62839', display: 'inline-block' }} />
-              <span>NOIR WINTER POST // DEC 25</span>
-              <span style={{ width: 6, height: 6, background: '#146641', display: 'inline-block' }} />
-            </div>
-
-            {/* Crisp Architectural Snow-White Envelope */}
-            <button
-              type="button"
-              onClick={handleOpenEnvelope}
-              className="letter-wax-btn"
-              aria-label="点击拆信"
-              style={{
-                position: 'relative',
-                width: 'min(580px, 92vw)',
-                minHeight: 'clamp(300px, 42vh, 360px)',
-                padding: 0,
-                border: '2px solid #f4f7fb',
-                borderRadius: 0,
-                background: '#f4f7fb',
-                color: '#07090d',
-                cursor: 'pointer',
-                overflow: 'hidden',
-                textAlign: 'left',
-                boxShadow: '0 28px 80px rgba(0, 0, 0, 0.78)',
-                transform: unfolding ? 'scale(1.035) translateY(-8px)' : 'scale(1)',
-                opacity: unfolding ? 0.45 : 1,
-              }}
-            >
-              {/* Diagonal airmail red/green hairline trim (top & bottom) */}
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 7,
-                  background:
-                    'repeating-linear-gradient(135deg, #d62839 0 14px, #f4f7fb 14px 26px, #146641 26px 40px, #f4f7fb 40px 52px)',
-                }}
+              <polygon
+                points="0,0 580,0 290,178"
+                fill="#eaf0f7"
+                stroke="rgba(7, 9, 13, 0.24)"
+                strokeWidth="1.5"
               />
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: 7,
-                  background:
-                    'repeating-linear-gradient(135deg, #d62839 0 14px, #f4f7fb 14px 26px, #146641 26px 40px, #f4f7fb 40px 52px)',
-                }}
+              <polyline
+                points="18,8 290,164 562,8"
+                fill="none"
+                stroke="rgba(214, 40, 57, 0.3)"
+                strokeWidth="1"
+                strokeDasharray="4 4"
               />
+            </svg>
 
-              {/* Architectural Envelope V-Flap Hairlines */}
-              <svg
-                viewBox="0 0 580 210"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  top: 7,
-                  left: 0,
-                  width: '100%',
-                  height: '58%',
-                  pointerEvents: 'none',
-                  transformOrigin: 'top center',
-                  transition: 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
-                  transform: unfolding ? 'scaleY(0.16)' : 'scaleY(1)',
-                }}
-              >
-                <polygon
-                  points="0,0 580,0 290,178"
-                  fill="#eaf0f7"
-                  stroke="rgba(7, 9, 13, 0.24)"
-                  strokeWidth="1.5"
-                />
-                <polyline
-                  points="18,8 290,164 562,8"
-                  fill="none"
-                  stroke="rgba(214, 40, 57, 0.3)"
-                  strokeWidth="1"
-                  strokeDasharray="4 4"
-                />
-              </svg>
-
-              {/* Top Row: Recipient Ink Line + Minimalist Postmark Stamp */}
-              <div
-                style={{
-                  position: 'relative',
-                  zIndex: 2,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  padding: '28px 28px 0',
-                  gap: 16,
-                }}
-              >
-                <div
-                  style={{
-                    borderLeft: '3px solid #d62839',
-                    paddingLeft: 12,
-                  }}
-                >
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-pixel)',
-                      fontSize: 10,
-                      letterSpacing: '0.14em',
-                      color: '#5a6475',
-                    }}
-                  >
-                    PRIVATE DISPATCH
-                  </div>
-                  <div
-                    style={{
-                      marginTop: 4,
-                      fontFamily: 'var(--font-serif)',
-                      fontSize: 'clamp(16px, 2.2vw, 20px)',
-                      fontWeight: 700,
-                      color: '#07090d',
-                      letterSpacing: '0.06em',
-                    }}
-                  >
-                    TO: {letter.name}
-                  </div>
-                </div>
-
-                {/* Crisp Pixel Pine Stamp + Crimson Dateline */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div
-                    style={{
-                      textAlign: 'right',
-                      fontFamily: 'var(--font-pixel)',
-                      fontSize: 9.5,
-                      lineHeight: 1.5,
-                      letterSpacing: '0.1em',
-                      color: '#d62839',
-                      borderTop: '1px solid #d62839',
-                      borderBottom: '1px solid #d62839',
-                      padding: '4px 6px',
-                    }}
-                  >
-                    DEC 25
-                    <br />
-                    SNOW CABIN
-                  </div>
-                  <div
-                    style={{
-                      width: 42,
-                      height: 48,
-                      background: '#146641',
-                      border: '2px solid #07090d',
-                      display: 'grid',
-                      placeItems: 'center',
-                    }}
-                  >
-                    <svg
-                      viewBox="0 0 12 14"
-                      width="20"
-                      height="24"
-                      shapeRendering="crispEdges"
-                      aria-hidden="true"
-                    >
-                      <rect x="5" y="1" width="2" height="2" fill="#d62839" />
-                      <rect x="4" y="3" width="4" height="2" fill="#f4f7fb" />
-                      <rect x="3" y="5" width="6" height="2" fill="#1ee683" />
-                      <rect x="2" y="7" width="8" height="2" fill="#f4f7fb" />
-                      <rect x="1" y="9" width="10" height="2" fill="#1ee683" />
-                      <rect x="5" y="11" width="2" height="2" fill="#07090d" />
-                    </svg>
-                  </div>
-                </div>
+            {/* Top Row: Recipient Ink Line + Minimalist Postmark Stamp */}
+            <div className="letter-env-top">
+              <div className="letter-env-recipient">
+                <div className="letter-env-dispatch">PRIVATE DISPATCH</div>
+                <div className="letter-env-to">TO: {letter.name}</div>
               </div>
 
-              {/* Center Bold Octagonal Pixel Christmas Crimson Wax Seal */}
+              {/* Crisp Pixel Pine Stamp + Crimson Dateline */}
+              <div className="letter-env-stamp-group">
+                <div className="letter-env-postmark">
+                  DEC 25
+                  <br />
+                  SNOW CABIN
+                </div>
+                <div className="letter-env-pine-stamp">
+                  <svg
+                    viewBox="0 0 12 14"
+                    width="20"
+                    height="24"
+                    shapeRendering="crispEdges"
+                    aria-hidden="true"
+                  >
+                    <rect x="5" y="1" width="2" height="2" fill="#d62839" />
+                    <rect x="4" y="3" width="4" height="2" fill="#f4f7fb" />
+                    <rect x="3" y="5" width="6" height="2" fill="#1ee683" />
+                    <rect x="2" y="7" width="8" height="2" fill="#f4f7fb" />
+                    <rect x="1" y="9" width="10" height="2" fill="#1ee683" />
+                    <rect x="5" y="11" width="2" height="2" fill="#07090d" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            {/* Center Bold Octagonal Pixel Christmas Crimson Wax Seal */}
+            <div className="letter-env-seal-wrap">
               <div
+                className="letter-wax-seal"
                 style={{
-                  position: 'relative',
-                  zIndex: 3,
+                  background: '#d62839',
+                  color: '#f4f7fb',
+                  clipPath:
+                    'polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '48px 0 42px',
+                  gap: 3,
+                  boxShadow: 'inset 0 0 0 4px #7a121e',
+                  transition: 'transform 0.18s ease, background 0.16s ease',
+                  transform: unfolding ? 'scale(1.14)' : 'scale(1)',
                 }}
               >
-                <div
-                  className="letter-wax-seal"
+                <span
                   style={{
-                    width: 96,
-                    height: 96,
-                    background: '#d62839',
-                    color: '#f4f7fb',
-                    clipPath:
-                      'polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 3,
-                    boxShadow: 'inset 0 0 0 4px #7a121e',
-                    transition: 'transform 0.18s ease, background 0.16s ease',
-                    transform: unfolding ? 'scale(1.14)' : 'scale(1)',
+                    fontFamily: 'var(--font-serif)',
+                    fontSize: 22,
+                    fontWeight: 700,
+                    letterSpacing: '0.16em',
+                    paddingLeft: '0.16em',
+                    lineHeight: 1.1,
                   }}
                 >
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-serif)',
-                      fontSize: 22,
-                      fontWeight: 700,
-                      letterSpacing: '0.16em',
-                      paddingLeft: '0.16em',
-                      lineHeight: 1.1,
-                    }}
-                  >
-                    拆信
-                  </span>
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-pixel)',
-                      fontSize: 9,
-                      letterSpacing: '0.14em',
-                      opacity: 0.85,
-                    }}
-                  >
-                    OPEN
-                  </span>
-                </div>
+                  拆信
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: 9,
+                    letterSpacing: '0.14em',
+                    opacity: 0.85,
+                  }}
+                >
+                  OPEN
+                </span>
               </div>
+            </div>
 
-              {/* Bottom Hairline Caption inside Envelope */}
-              <div
-                style={{
-                  position: 'relative',
-                  zIndex: 2,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0 28px 20px',
-                  fontFamily: 'var(--font-pixel)',
-                  fontSize: 10,
-                  letterSpacing: '0.12em',
-                  color: '#5a6475',
-                }}
-              >
-                <span>{letter.badgeText || '圣诞特别邀请函'}</span>
-                <span style={{ color: '#d62839' }}>CLICK SEAL TO UNSEAL</span>
-              </div>
+            {/* Bottom Hairline Caption inside Envelope */}
+            <div className="letter-env-bottom">
+              <span>{letter.badgeText || '圣诞特别邀请函'}</span>
+              <span style={{ color: '#d62839' }}>CLICK SEAL TO UNSEAL</span>
+            </div>
+          </button>
+
+          {/* Minimal Bottom Caption & Secondary Link */}
+          <div className="letter-sealed-footer">
+            <span
+              style={{
+                fontSize: 12.5,
+                color: '#909cb0',
+                letterSpacing: '0.06em',
+              }}
+            >
+              轻点中央圣诞红火漆印，展开全屏雪白棉纸信笺
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('ui_click');
+                setMode('generator');
+              }}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                borderBottom: '1px solid rgba(244, 247, 251, 0.35)',
+                padding: '2px 0',
+                color: '#f4f7fb',
+                fontFamily: 'var(--font-serif)',
+                fontSize: 13,
+                letterSpacing: '0.06em',
+                cursor: 'pointer',
+              }}
+            >
+              我也要给朋友写一封 →
             </button>
-
-            {/* Minimal Bottom Caption & Secondary Link */}
+          </div>
+        </div>
+      ) : isWhitePaper ? (
+        /* ===== MODE READ (OPENED) & LIVE PREVIEW: FULL-BLEED SNOW-WHITE COTTON PAPER EDITORIAL ===== */
+        <div
+          style={{
+            flex: 1,
+            width: '100%',
+            background: '#f4f7fb',
+            color: '#07090d',
+          }}
+        >
+          <article className="letter-paper-article">
+            {/* Postmark Stamp + Badge Row */}
             <div
               style={{
-                width: 'min(580px, 92vw)',
                 display: 'flex',
-                justifyContent: 'space-between',
                 alignItems: 'center',
+                justifyContent: 'space-between',
                 flexWrap: 'wrap',
-                gap: 12,
-                paddingTop: 4,
+                gap: 14,
               }}
             >
-              <span
-                style={{
-                  fontSize: 12.5,
-                  color: '#909cb0',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                轻点中央圣诞红火漆印，展开全屏雪白棉纸信笺
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('ui_click');
-                  setMode('generator');
-                }}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid rgba(244, 247, 251, 0.35)',
-                  padding: '2px 0',
-                  color: '#f4f7fb',
-                  fontFamily: 'var(--font-serif)',
-                  fontSize: 13,
-                  letterSpacing: '0.06em',
-                  cursor: 'pointer',
-                }}
-              >
-                我也要给朋友写一封 →
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* ===== MODE READ (OPENED): FULL-BLEED SNOW-WHITE COTTON PAPER EDITORIAL ===== */
-          <div
-            style={{
-              flex: 1,
-              width: '100%',
-              background: '#f4f7fb',
-              color: '#07090d',
-            }}
-          >
-            <article
-              style={{
-                maxWidth: 660,
-                width: '100%',
-                margin: '0 auto',
-                padding: 'clamp(44px, 7.5vh, 88px) 24px clamp(56px, 8vh, 96px)',
-              }}
-            >
-              {/* Postmark Stamp + Badge Row */}
               <div
                 style={{
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 14,
+                  gap: 8,
+                  padding: '6px 12px',
+                  border: '1.5px solid #d62839',
+                  color: '#d62839',
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 10.5,
+                  letterSpacing: '0.14em',
+                  fontWeight: 700,
                 }}
               >
-                <div
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    background: '#d62839',
+                    display: 'inline-block',
+                  }}
+                />
+                <span>DEC 25 · SNOW CABIN</span>
+              </div>
+
+              {activeLetter.badgeText && (
+                <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 8,
                     padding: '6px 12px',
-                    border: '1.5px solid #d62839',
-                    color: '#d62839',
-                    fontFamily: 'var(--font-pixel)',
-                    fontSize: 10.5,
-                    letterSpacing: '0.14em',
+                    background: '#07090d',
+                    color: '#f4f7fb',
+                    fontSize: 12,
                     fontWeight: 700,
+                    letterSpacing: '0.1em',
                   }}
                 >
                   <span
                     style={{
                       width: 6,
                       height: 6,
-                      background: '#d62839',
+                      background: '#1ee683',
                       display: 'inline-block',
                     }}
                   />
-                  <span>DEC 25 · SNOW CABIN</span>
-                </div>
+                  <span>{activeLetter.badgeText}</span>
+                </span>
+              )}
+            </div>
 
-                {letter.badgeText && (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '6px 12px',
-                      background: '#07090d',
-                      color: '#f4f7fb',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      letterSpacing: '0.1em',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        background: '#1ee683',
-                        display: 'inline-block',
-                      }}
-                    />
-                    <span>{letter.badgeText}</span>
-                  </span>
-                )}
-              </div>
+            {/* Crisp Horizontal Crimson Hairline */}
+            <div aria-hidden="true" className="letter-paper-hairline">
+              <span style={{ width: 28, height: 3, background: '#146641', flexShrink: 0 }} />
+              <span style={{ flex: 1, height: 2, background: '#d62839' }} />
+            </div>
 
-              {/* Crisp Horizontal Crimson Hairline */}
+            {/* Bold Ink Serif Greeting */}
+            <h3
+              style={{
+                margin: '0 0 28px',
+                fontFamily: 'var(--font-serif)',
+                fontSize: 'clamp(22px, 3vw, 28px)',
+                fontWeight: 700,
+                lineHeight: 1.4,
+                color: '#07090d',
+                letterSpacing: '0.04em',
+              }}
+            >
+              {activeLetter.greeting}
+            </h3>
+
+            {/* Airy Readable Cotton-Paper Paragraphs */}
+            <div className="letter-paper-paragraphs">
+              {activeLetter.paragraphs.map((paragraph, index) => (
+                <p key={index} style={{ margin: 0 }}>
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            {/* Right-Aligned Signature */}
+            <div
+              style={{
+                marginTop: 52,
+                paddingTop: 24,
+                borderTop: '1px solid rgba(7, 9, 13, 0.14)',
+                textAlign: 'right',
+              }}
+            >
               <div
-                aria-hidden="true"
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  margin: '24px 0 40px',
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: 17,
+                  fontWeight: 700,
+                  color: '#07090d',
+                  letterSpacing: '0.06em',
                 }}
               >
-                <span style={{ width: 28, height: 3, background: '#146641', flexShrink: 0 }} />
-                <span style={{ flex: 1, height: 2, background: '#d62839' }} />
+                —— {activeLetter.signature}
               </div>
-
-              {/* Bold Ink Serif Greeting */}
-              <h3
+              <div
                 style={{
-                  margin: '0 0 28px',
-                  fontFamily: 'var(--font-serif)',
-                  fontSize: 'clamp(22px, 3vw, 28px)',
+                  marginTop: 8,
+                  fontFamily: 'var(--font-pixel)',
+                  fontSize: 10,
+                  letterSpacing: '0.18em',
+                  color: '#d62839',
+                }}
+              >
+                MERRY CHRISTMAS // WINTER CABIN 2026
+              </div>
+            </div>
+
+            {/* Live Preview Balcony Firework Finale Note */}
+            {isPreviewMode && (
+              <div
+                style={{
+                  marginTop: 28,
+                  padding: '12px 14px',
+                  borderLeft: '3px solid #146641',
+                  background: '#eaf0f7',
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: 'var(--font-pixel)',
+                    fontSize: 9.5,
+                    letterSpacing: '0.14em',
+                    color: '#146641',
+                  }}
+                >
+                  FINALE WISH // 阳台烟花结语预览
+                </div>
+                <div
+                  style={{
+                    marginTop: 6,
+                    fontFamily: 'var(--font-serif)',
+                    fontSize: 13.5,
+                    lineHeight: 1.6,
+                    color: '#07090d',
+                    fontWeight: 600,
+                  }}
+                >
+                  {activeLetter.finaleWish}
+                </div>
+              </div>
+            )}
+
+            {/* Bottom Frameless Editorial Actions */}
+            <div className="letter-paper-actions">
+              {isPreviewMode ? (
+                <>
+                  <button
+                    type="button"
+                    className="px-btn ink"
+                    onClick={() => {
+                      playSfx('ui_click');
+                      setMode('generator');
+                    }}
+                  >
+                    ← 返回编辑链接
+                  </button>
+
+                  {shareUrl ? (
+                    <button
+                      type="button"
+                      className="px-btn crimson"
+                      onClick={handleCopyUrl}
+                    >
+                      复制专属链接
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="px-btn crimson"
+                      onClick={() => {
+                        playSfx('ui_click');
+                        setMode('generator');
+                      }}
+                    >
+                      补充称呼生成链接 →
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="px-btn ink"
+                    onClick={() => {
+                      playSfx('paper_open');
+                      onClose();
+                    }}
+                  >
+                    收起返回小屋
+                  </button>
+
+                  <button
+                    type="button"
+                    className="px-btn crimson"
+                    onClick={() => {
+                      playSfx('ui_click');
+                      setMode('generator');
+                    }}
+                  >
+                    我也要给朋友写一封 →
+                  </button>
+                </>
+              )}
+            </div>
+
+            {isPreviewMode && copyFeedback && (
+              <div
+                role="status"
+                style={{
+                  marginTop: 18,
+                  borderLeft: '3px solid #146641',
+                  paddingLeft: 12,
+                  color: '#146641',
+                  fontSize: 13.5,
                   fontWeight: 700,
-                  lineHeight: 1.4,
-                  color: '#07090d',
                   letterSpacing: '0.04em',
                 }}
               >
-                {letter.greeting}
-              </h3>
-
-              {/* Airy Readable Cotton-Paper Paragraphs */}
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 22,
-                  fontFamily: 'var(--font-serif)',
-                  fontSize: 'clamp(15.5px, 1.8vw, 17px)',
-                  lineHeight: 2.05,
-                  color: '#161c26',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                {letter.paragraphs.map((paragraph, index) => (
-                  <p key={index} style={{ margin: 0 }}>
-                    {paragraph}
-                  </p>
-                ))}
+                {copyFeedback}
               </div>
-
-              {/* Right-Aligned Signature */}
-              <div
-                style={{
-                  marginTop: 52,
-                  paddingTop: 24,
-                  borderTop: '1px solid rgba(7, 9, 13, 0.14)',
-                  textAlign: 'right',
-                }}
-              >
-                <div
-                  style={{
-                    fontFamily: 'var(--font-serif)',
-                    fontSize: 17,
-                    fontWeight: 700,
-                    color: '#07090d',
-                    letterSpacing: '0.06em',
-                  }}
-                >
-                  —— {letter.signature}
-                </div>
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontFamily: 'var(--font-pixel)',
-                    fontSize: 10,
-                    letterSpacing: '0.18em',
-                    color: '#d62839',
-                  }}
-                >
-                  MERRY CHRISTMAS // WINTER CABIN 2026
-                </div>
-              </div>
-
-              {/* Bottom Frameless Editorial Actions */}
-              <div
-                style={{
-                  marginTop: 56,
-                  paddingTop: 24,
-                  borderTop: '1px solid rgba(7, 9, 13, 0.14)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 16,
-                }}
-              >
-                <button
-                  type="button"
-                  className="px-btn ink"
-                  onClick={() => {
-                    playSfx('paper_open');
-                    onClose();
-                  }}
-                >
-                  收起返回小屋
-                </button>
-
-                <button
-                  type="button"
-                  className="px-btn crimson"
-                  onClick={() => {
-                    playSfx('ui_click');
-                    setMode('generator');
-                  }}
-                >
-                  我也要给朋友写一封 →
-                </button>
-              </div>
-            </article>
-          </div>
-        )
+            )}
+          </article>
+        </div>
       ) : (
         /* ===== MODE GENERATOR: TWO-COLUMN FRAMELESS NOIR EDITORIAL ===== */
         <div
@@ -1098,20 +1354,36 @@ export const LetterModal: FC<LetterModalProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <div className="letter-gen-actions">
                 <button
                   type="button"
                   className="px-btn crimson"
                   disabled={!shareUrl}
                   onClick={handleCopyUrl}
                   style={{
-                    flex: '1 1 180px',
+                    flex: '1 1 155px',
                     opacity: shareUrl ? 1 : 0.38,
                     cursor: shareUrl ? 'pointer' : 'not-allowed',
                   }}
                 >
                   复制专属链接
                 </button>
+
+                {canPreviewDraft && (
+                  <button
+                    type="button"
+                    className="px-btn emerald"
+                    onClick={() => {
+                      playSfx('paper_open');
+                      setMode('preview');
+                    }}
+                    style={{
+                      flex: '1 1 155px',
+                    }}
+                  >
+                    预览这封信 →
+                  </button>
+                )}
 
                 {shareUrl ? (
                   <a
@@ -1120,7 +1392,7 @@ export const LetterModal: FC<LetterModalProps> = ({
                     rel="noopener noreferrer"
                     className="px-btn ghost"
                     style={{
-                      flex: '1 1 150px',
+                      flex: canPreviewDraft ? '1 1 100%' : '1 1 150px',
                       textDecoration: 'none',
                     }}
                     onClick={() => playSfx('ui_click')}
@@ -1131,7 +1403,7 @@ export const LetterModal: FC<LetterModalProps> = ({
                   <span
                     className="px-btn ghost"
                     style={{
-                      flex: '1 1 150px',
+                      flex: canPreviewDraft ? '1 1 100%' : '1 1 150px',
                       opacity: 0.35,
                       pointerEvents: 'none',
                     }}

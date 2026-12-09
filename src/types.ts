@@ -120,7 +120,7 @@ export interface StoryState {
   letterRead: boolean;
   /** Number of fireworks launched */
   fireworksLaunched: number;
-  /** Whether Team Spirit emerald lighting mode is active in Gaming Room */
+  /** Whether festive emerald overdrive lighting mode is active in Gaming Room */
   emeraldOverdrive: boolean;
   /** Burnt gingerbread easter egg unlocked */
   burntGingerbreadSeen: boolean;

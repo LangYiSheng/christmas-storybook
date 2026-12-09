@@ -11,6 +11,12 @@ import { CollectibleTree } from '../CollectibleTree';
 import { FrostedWindowCanvas } from '../FrostedWindowCanvas';
 import { PixelSnowman } from '../PixelSnowman';
 import { assetUrl } from '../../utils/assetUrl';
+import {
+  CUSTOM_MEMORIES_EVENT,
+  CUSTOM_MEMORIES_STORAGE_KEY,
+  loadCustomMemories,
+} from '../../utils/customMemories';
+import type { CustomPolaroidMemory } from '../../utils/customMemories';
 
 const W = 2122;
 const H = 270;
@@ -73,6 +79,16 @@ const FRIDGE_POLAROID_POSITIONS: ReadonlyArray<{ left: string; top: string }> = 
   { left: '8%', top: '45%' },
   { left: '52%', top: '42%' },
   { left: '26%', top: '72%' },
+];
+
+// Clean open spots on the white fridge door (upper-left freezer & lower-right door)
+const FRIDGE_CUSTOM_POLAROID_SLOTS: ReadonlyArray<{
+  left: string;
+  top: string;
+  width: string;
+}> = [
+  { left: '18%', top: '8%', width: '26%' },
+  { left: '68%', top: '71%', width: '27%' },
 ];
 
 const LAMP_SNOW_OFFSETS: ReadonlyArray<{
@@ -616,6 +632,31 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
   const [cocoaDropKey, setCocoaDropKey] = useState(0);
   const [cocoaDropping, setCocoaDropping] = useState(false);
   const [cocoaBubble, setCocoaBubble] = useState<string | null>(null);
+
+  // Act 3: Live-synced custom uploaded pixel Polaroids on the kitchen fridge
+  const [customMemories, setCustomMemories] = useState<CustomPolaroidMemory[]>(() =>
+    loadCustomMemories()
+  );
+
+  useEffect(() => {
+    const syncCustomMemories = () => {
+      setCustomMemories(loadCustomMemories());
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === CUSTOM_MEMORIES_STORAGE_KEY) {
+        syncCustomMemories();
+      }
+    };
+    window.addEventListener(CUSTOM_MEMORIES_EVENT, syncCustomMemories);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(CUSTOM_MEMORIES_EVENT, syncCustomMemories);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const pinnedCustomMemories = customMemories.slice(-2).reverse();
+  const overflowCustomCount = Math.max(0, customMemories.length - 2);
 
   // Act 4: Spike countdown + confetti
   const [spikePhase, setSpikePhase] = useState<'idle' | 'armed' | 'defused'>('idle');
@@ -1534,6 +1575,115 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
             </button>
           );
         })}
+
+        {pinnedCustomMemories.map((mem, idx) => {
+          const slot = FRIDGE_CUSTOM_POLAROID_SLOTS[idx];
+          if (!slot) return null;
+          return (
+            <button
+              key={mem.id}
+              type="button"
+              className="world-hotspot"
+              onClick={() => {
+                playSfx('ui_click');
+                onOpenFridge(mem.id);
+              }}
+              aria-label={`自定义回忆 · ${mem.title}`}
+              style={{
+                left: slot.left,
+                top: slot.top,
+                width: slot.width,
+              }}
+            >
+              <span
+                style={{
+                  position: 'relative',
+                  display: 'block',
+                  width: '100%',
+                  backgroundColor: '#f4f7fb',
+                  border: '1px solid #07090d',
+                  padding: '2px 2px 4px 2px',
+                  boxShadow: '2px 2px 0 rgba(7, 9, 13, 0.55)',
+                  transform: `rotate(${mem.tilt}deg)`,
+                }}
+              >
+                {/* Tiny crisp square pixel magnet */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '-3px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '4px',
+                    height: '4px',
+                    backgroundColor: mem.magnetColor,
+                    border: '1px solid #07090d',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <img
+                  src={mem.image}
+                  alt={mem.title}
+                  className="pixel-art"
+                  style={{
+                    width: '100%',
+                    aspectRatio: '4 / 3',
+                    objectFit: 'cover',
+                    display: 'block',
+                    pointerEvents: 'none',
+                  }}
+                />
+                {/* Tiny emerald pixel corner mark distinguishing uploaded custom Polaroids */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    right: '2px',
+                    bottom: '1px',
+                    width: '3px',
+                    height: '2px',
+                    backgroundColor: '#1ee683',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </span>
+              <span className="world-hint green">自定义 · {mem.title}</span>
+            </button>
+          );
+        })}
+
+        {overflowCustomCount > 0 && (
+          <button
+            type="button"
+            className="world-hotspot"
+            onClick={() => {
+              playSfx('ui_click');
+              onOpenFridge(customMemories[customMemories.length - 1].id);
+            }}
+            aria-label={`还有 ${overflowCustomCount} 张自定义像素回忆`}
+            style={{
+              left: '19%',
+              top: '26.5%',
+              padding: '1px 4px',
+              backgroundColor: '#07090d',
+              border: '1px solid #1ee683',
+              boxShadow: '1px 1px 0 rgba(7, 9, 13, 0.72)',
+              color: '#1ee683',
+              fontFamily: 'var(--font-pixel)',
+              fontSize: 'clamp(7px, 0.95vh, 9px)',
+              fontWeight: 700,
+              lineHeight: 1.15,
+              letterSpacing: '0.04em',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            +{overflowCustomCount}
+            <span className="world-hint green">
+              自定义像素回忆 · 共 {customMemories.length} 张
+            </span>
+          </button>
+        )}
       </div>
 
       {/* =====================================================================
