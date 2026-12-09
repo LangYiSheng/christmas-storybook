@@ -49,8 +49,8 @@ const MOLDS: MoldMeta[] = [
     id: 'dog',
     index: '03',
     name: '狗头饼干',
-    tagline: '呆萌垂耳汪汪款',
-    perfectNote: '垂耳与圆鼻子刚好烤出金黄焦香，连客厅的小白狗都馋得直摇尾巴。',
+    tagline: '灵魂斜眼垂耳款',
+    perfectNote: '招牌斜眼与垂耳刚好烤出金黄焦香，连客厅的小白狗都忍不住斜眼偷瞄。',
   },
   {
     id: 'siamese',
@@ -224,6 +224,106 @@ function getCookiePalette(heat: number, burnt: boolean): CookiePalette {
   };
 }
 
+interface CookiePixelSpan {
+  x: number;
+  y: number;
+  w: number;
+  ch: string;
+}
+
+function compilePixelSpans(rows: readonly string[]): CookiePixelSpan[] {
+  const spans: CookiePixelSpan[] = [];
+  for (let y = 0; y < rows.length; y += 1) {
+    const row = rows[y];
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      if (ch === '.') {
+        x += 1;
+        continue;
+      }
+      const start = x;
+      while (x < row.length && row[x] === ch) {
+        x += 1;
+      }
+      spans.push({ x: start, y, w: x - start, ch });
+    }
+  }
+  return spans;
+}
+
+/** 32x32 iconic asymmetric side-eye puppy head silhouette matching the living room white dog */
+const DOG_HEAD_SPANS: readonly CookiePixelSpan[] = compilePixelSpans([
+  '................................',
+  '................................',
+  '................................',
+  '............OOOOOOOO............',
+  '..OOOOO...OOLLLLLLLLOO..........',
+  '.OLLLLLOOOLLBBBBBBBBLLOO........',
+  '.OLBBBBBOOBBBBBBBBBBBBBLO.......',
+  '.OBBBBBBBOBBBBBBBBBBBBBBSO......',
+  '.OBBBBBBBBBBBBBBBBBBBBBBBSO.....',
+  '.OBBBBBBBBBBBBBBBBBBBBBBBBSO....',
+  '.OBBBBBBBBBBBBBBBBBBBBBBBBBSO...',
+  '.OBBSSSBBBBBBBBBBBBBBBBBBBBBSO..',
+  '..OOEOOBBBBBBBBBBBBBBBBBBBBBBSO.',
+  '....OOBBBBBBBBBBBBBBBBBBBBBBBBO.',
+  '.....OBBBBBBBBBBBBBBBBBBBOBBBBO.',
+  '.....OBBBBBBBBBBBBBBBBBBBOOBBSO.',
+  '.....OBBBBBBBBBBBBBBBBBBBBOSSO..',
+  '.....OBBBBBBBBBBBBBBBBBBBBOOO...',
+  '.....OBBBBBBBBBBBBBBBBBBSO......',
+  '.....OBBBBBBBBBBBBBBBBBBSO......',
+  '.....OBBNNNNBBBBBBBBBBBSSO......',
+  '.....OBNNNNNNBBBBBBBBBSSO.......',
+  '.....OBBNNNNBBBBBBBBSSOO........',
+  '......OBBBBBBBBBBBSSOO..........',
+  '.......OBBSSSSBBSSOO............',
+  '........OOSSSSSSOO..............',
+  '..........OOOOOO................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+]);
+
+/** Iconic offset rightward side-eye layer (K = dark outline/pupil, W = bright left sclera) */
+const DOG_EYE_SPANS: readonly CookiePixelSpan[] = compilePixelSpans([
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '.......KKKK.....................',
+  '......KWWKKK.....KKKK...........',
+  '......KWWKKKK...KWWKKK..........',
+  '......KWWKKKK...KWWKKKK.........',
+  '......KWWKKKK...KWWKKKK.........',
+  '.......KKKKK....KWWKKKK.........',
+  '.................KKKKK..........',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+  '................................',
+]);
+
 interface PixelCookieSvgProps {
   mold: MoldId;
   heat: number;
@@ -361,49 +461,37 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
 
         {mold === 'dog' && (
           <g>
-            {/* Outer outline: rounded puppy head + two floppy droopy ears + chubby cheeks */}
-            <rect x="10" y="4" width="12" height="2" fill={pal.outline} />
-            <rect x="8" y="5" width="16" height="3" fill={pal.outline} />
-            {/* Left & Right floppy ears */}
-            <rect x="4" y="7" width="5" height="4" fill={pal.outline} />
-            <rect x="3" y="10" width="5" height="9" fill={pal.outline} />
-            <rect x="4" y="19" width="4" height="2" fill={pal.outline} />
-            <rect x="23" y="7" width="5" height="4" fill={pal.outline} />
-            <rect x="24" y="10" width="5" height="9" fill={pal.outline} />
-            <rect x="24" y="19" width="4" height="2" fill={pal.outline} />
-            {/* Main puppy head & rounded snout jaw */}
-            <rect x="7" y="8" width="18" height="15" fill={pal.outline} />
-            <rect x="8" y="23" width="16" height="3" fill={pal.outline} />
-            <rect x="10" y="26" width="12" height="2" fill={pal.outline} />
-
-            {/* Floppy ear fills (slightly deeper toasted shade for clear silhouette) */}
-            <rect x="5" y="8" width="3" height="3" fill={pal.shade} />
-            <rect x="4" y="11" width="3" height="8" fill={pal.shade} />
-            <rect x="5" y="18" width="2" height="2" fill={pal.earDark} />
-            <rect x="24" y="8" width="3" height="3" fill={pal.shade} />
-            <rect x="25" y="11" width="3" height="8" fill={pal.shade} />
-            <rect x="25" y="18" width="2" height="2" fill={pal.earDark} />
-
-            {/* Rounded puppy head dough fill */}
-            <rect x="10" y="5" width="12" height="2" fill={pal.base} />
-            <rect x="9" y="7" width="14" height="16" fill={pal.base} />
-            <rect x="8" y="10" width="16" height="12" fill={pal.base} />
-            <rect x="9" y="23" width="14" height="2" fill={pal.base} />
-            <rect x="11" y="25" width="10" height="2" fill={pal.base} />
-
-            {/* Forehead highlight + cute raised snout muzzle pad */}
-            <rect x="11" y="6" width="8" height="1" fill={pal.light} />
-            <rect x="9" y="8" width="2" height="4" fill={pal.light} />
-            <rect x="12" y="16" width="8" height="6" fill={pal.light} />
-            <rect x="11" y="18" width="10" height="4" fill={pal.light} />
-            {/* Lower chin shadow */}
-            <rect x="11" y="25" width="10" height="1" fill={pal.shade} />
-            <rect x="22" y="16" width="2" height="6" fill={pal.shade} />
-
-            {/* Cute baked pixel dog nose (always visible on dog head cookie!) */}
-            <rect x="14" y="16" width="4" height="2" fill={burnt ? '#05070a' : '#26140c'} />
-            <rect x="15" y="18" width="2" height="1" fill={burnt ? '#05070a' : '#26140c'} />
-            {!burnt && <rect x="14" y="16" width="1" height="1" fill="#f4f7fb" opacity="0.65" />}
+            {/* 1:1 32x32 asymmetric side-eye puppy silhouette + off-center left oval nose */}
+            {DOG_HEAD_SPANS.map((span, idx) => {
+              const fill =
+                span.ch === 'O'
+                  ? pal.outline
+                  : span.ch === 'L'
+                    ? pal.light
+                    : span.ch === 'S'
+                      ? pal.shade
+                      : span.ch === 'E'
+                        ? pal.earDark
+                        : span.ch === 'N'
+                          ? burnt
+                            ? '#05070a'
+                            : showSmile
+                              ? '#0e0a0a'
+                              : pal.outline
+                          : pal.base;
+              return (
+                <rect
+                  key={idx}
+                  x={span.x}
+                  y={span.y}
+                  width={span.w}
+                  height={1}
+                  fill={fill}
+                />
+              );
+            })}
+            {/* Subtle 1px highlight on top-left of oval nose */}
+            {!burnt && <rect x="8" y="20" width="1" height="1" fill="#8c807e" opacity="0.85" />}
           </g>
         )}
 
@@ -434,43 +522,80 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
         {/* ==================== BURNT SULKY FACE & CRIMSON EMBERS ==================== */}
         {burnt && (
           <g>
-            <rect x="13" y="18" width="1" height="3" fill="#05070a" />
-            <rect x="14" y="20" width="2" height="1" fill="#05070a" />
-            <rect x="18" y="16" width="1" height="2" fill="#05070a" />
-            {/* Sulky droopy white eyes */}
-            <rect x="12" y={mold === 'dog' ? 11 : 8} width="2" height="1" fill="#f4f7fb" />
-            <rect x="13" y={mold === 'dog' ? 12 : 9} width="1" height="1" fill="#f4f7fb" />
-            <rect x="18" y={mold === 'dog' ? 11 : 8} width="2" height="1" fill="#f4f7fb" />
-            <rect x="18" y={mold === 'dog' ? 12 : 9} width="1" height="1" fill="#f4f7fb" />
-            {/* Tiny shiny tear */}
-            <rect x="11" y={mold === 'dog' ? 13 : 10} width="1" height="2" fill="#f4f7fb" />
-            {/* Sulky frown */}
-            <rect x="14" y={mold === 'dog' ? 20 : 12} width="4" height="1" fill="#909cb0" />
-            <rect x="13" y={mold === 'dog' ? 21 : 13} width="1" height="1" fill="#909cb0" />
-            <rect x="18" y={mold === 'dog' ? 21 : 13} width="1" height="1" fill="#909cb0" />
-            {/* Crimson charcoal ember flecks */}
-            <rect x="16" y="21" width="1" height="1" fill="#f23f50" />
-            <rect x="20" y="15" width="1" height="1" fill="#d62839" />
+            {mold === 'dog' ? (
+              <>
+                {/* Charred dog still giving the iconic deadpan side-eye + shiny pixel tear */}
+                {DOG_EYE_SPANS.map((span, idx) => (
+                  <rect
+                    key={idx}
+                    x={span.x}
+                    y={span.y}
+                    width={span.w}
+                    height={1}
+                    fill={span.ch === 'W' ? '#f4f7fb' : '#05070a'}
+                  />
+                ))}
+                <rect x="7" y="17" width="1" height="2" fill="#f4f7fb" />
+                <rect x="22" y="19" width="1" height="1" fill="#f23f50" />
+                <rect x="16" y="23" width="1" height="1" fill="#d62839" />
+              </>
+            ) : (
+              <>
+                <rect x="13" y="18" width="1" height="3" fill="#05070a" />
+                <rect x="14" y="20" width="2" height="1" fill="#05070a" />
+                <rect x="18" y="16" width="1" height="2" fill="#05070a" />
+                {/* Sulky droopy white eyes */}
+                <rect x="12" y="8" width="2" height="1" fill="#f4f7fb" />
+                <rect x="13" y="9" width="1" height="1" fill="#f4f7fb" />
+                <rect x="18" y="8" width="2" height="1" fill="#f4f7fb" />
+                <rect x="18" y="9" width="1" height="1" fill="#f4f7fb" />
+                {/* Tiny shiny tear */}
+                <rect x="11" y="10" width="1" height="2" fill="#f4f7fb" />
+                {/* Sulky frown */}
+                <rect x="14" y="12" width="4" height="1" fill="#909cb0" />
+                <rect x="13" y="13" width="1" height="1" fill="#909cb0" />
+                <rect x="18" y="13" width="1" height="1" fill="#909cb0" />
+                {/* Crimson charcoal ember flecks */}
+                <rect x="16" y="21" width="1" height="1" fill="#f23f50" />
+                <rect x="20" y="15" width="1" height="1" fill="#d62839" />
+              </>
+            )}
           </g>
         )}
 
         {/* ==================== DEFAULT UNDECORATED EYES ==================== */}
         {!burnt && !showSmile && (
-          <g opacity="0.55">
-            <rect
-              x={mold === 'dog' ? 11 : 13}
-              y={mold === 'tree' ? 11 : mold === 'siamese' || mold === 'dog' ? 12 : 7}
-              width={mold === 'dog' ? 2 : 1}
-              height={mold === 'dog' ? 2 : 1}
-              fill="#07090d"
-            />
-            <rect
-              x={mold === 'dog' ? 19 : 18}
-              y={mold === 'tree' ? 11 : mold === 'siamese' || mold === 'dog' ? 12 : 7}
-              width={mold === 'dog' ? 2 : 1}
-              height={mold === 'dog' ? 2 : 1}
-              fill="#07090d"
-            />
+          <g>
+            {mold === 'dog' ? (
+              /* Cookie-cutter indented side-eye marks while raw / baking in oven */
+              DOG_EYE_SPANS.map((span, idx) => (
+                <rect
+                  key={idx}
+                  x={span.x}
+                  y={span.y}
+                  width={span.w}
+                  height={1}
+                  fill={span.ch === 'W' ? pal.light : pal.earDark}
+                />
+              ))
+            ) : (
+              <g opacity="0.55">
+                <rect
+                  x={13}
+                  y={mold === 'tree' ? 11 : mold === 'siamese' ? 12 : 7}
+                  width={1}
+                  height={1}
+                  fill="#07090d"
+                />
+                <rect
+                  x={18}
+                  y={mold === 'tree' ? 11 : mold === 'siamese' ? 12 : 7}
+                  width={1}
+                  height={1}
+                  fill="#07090d"
+                />
+              </g>
+            )}
           </g>
         )}
 
@@ -489,21 +614,17 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
               </>
             ) : mold === 'dog' ? (
               <>
-                {/* Expressive white puppy eyes with playful side-glance pupils + happy w-mouth + rosy cheeks */}
-                <rect x="10" y="11" width="3" height="3" fill="#f4f7fb" />
-                <rect x="19" y="11" width="3" height="3" fill="#f4f7fb" />
-                <rect x="11" y="12" width="2" height="2" fill="#07090d" />
-                <rect x="20" y="12" width="2" height="2" fill="#07090d" />
-                <rect x="11" y="12" width="1" height="1" fill="#f4f7fb" />
-                <rect x="20" y="12" width="1" height="1" fill="#f4f7fb" />
-                {/* Rosy pixel blush */}
-                <rect x="9" y="15" width="2" height="1" fill="#f23f50" />
-                <rect x="21" y="15" width="2" height="1" fill="#f23f50" />
-                {/* Cute puppy W smile + pink tongue */}
-                <rect x="13" y="20" width="2" height="1" fill="#07090d" />
-                <rect x="15" y="19" width="2" height="1" fill="#07090d" />
-                <rect x="17" y="20" width="2" height="1" fill="#07090d" />
-                <rect x="15" y="21" width="2" height="2" fill="#f23f50" />
+                {/* Iconic pure white-sclera & jet-black rightward side-eye icing */}
+                {DOG_EYE_SPANS.map((span, idx) => (
+                  <rect
+                    key={idx}
+                    x={span.x}
+                    y={span.y}
+                    width={span.w}
+                    height={1}
+                    fill={span.ch === 'W' ? '#f4f7fb' : '#07090d'}
+                  />
+                ))}
               </>
             ) : mold === 'siamese' ? (
               <>
@@ -550,12 +671,12 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
               </>
             ) : mold === 'dog' ? (
               <>
-                <rect x="13" y="7" width="2" height="2" fill="#d62839" />
-                <rect x="17" y="7" width="2" height="2" fill="#1ee683" />
-                <rect x="5" y="13" width="1" height="2" fill="#f4f7fb" />
-                <rect x="26" y="13" width="1" height="2" fill="#f4f7fb" />
-                <rect x="10" y="22" width="2" height="1" fill="#1ee683" />
-                <rect x="20" y="22" width="2" height="1" fill="#d62839" />
+                <rect x="13" y="6" width="2" height="2" fill="#d62839" />
+                <rect x="18" y="7" width="2" height="2" fill="#1ee683" />
+                <rect x="4" y="8" width="1" height="2" fill="#f4f7fb" />
+                <rect x="27" y="13" width="1" height="2" fill="#f4f7fb" />
+                <rect x="17" y="21" width="2" height="1" fill="#1ee683" />
+                <rect x="21" y="19" width="2" height="1" fill="#f23f50" />
               </>
             ) : (
               <>
@@ -584,13 +705,18 @@ const PixelCookieSvg: FC<PixelCookieSvgProps> = ({
               </>
             ) : mold === 'dog' ? (
               <>
-                {/* Festive red & white scarf collar tucked snugly under puppy chin */}
-                <rect x="10" y="24" width="12" height="3" fill="#d62839" />
-                <rect x="12" y="24" width="2" height="3" fill="#f4f7fb" />
-                <rect x="16" y="24" width="2" height="3" fill="#f4f7fb" />
-                <rect x="20" y="24" width="1" height="3" fill="#f4f7fb" />
-                <rect x="19" y="27" width="3" height="3" fill="#d62839" />
-                <rect x="19" y="29" width="3" height="1" fill="#1ee683" />
+                {/* Festive red & white scarf hugging the diagonal puppy jawline */}
+                <rect x="9" y="25" width="10" height="2" fill="#d62839" />
+                <rect x="11" y="25" width="1" height="2" fill="#f4f7fb" />
+                <rect x="14" y="25" width="1" height="2" fill="#f4f7fb" />
+                <rect x="17" y="25" width="1" height="2" fill="#f4f7fb" />
+                <rect x="19" y="24" width="2" height="2" fill="#d62839" />
+                <rect x="20" y="25" width="1" height="1" fill="#f4f7fb" />
+                <rect x="21" y="23" width="1" height="2" fill="#d62839" />
+                <rect x="22" y="22" width="1" height="2" fill="#d62839" />
+                <rect x="16" y="27" width="3" height="2" fill="#d62839" />
+                <rect x="16" y="28" width="1" height="1" fill="#f4f7fb" />
+                <rect x="16" y="29" width="3" height="1" fill="#1ee683" />
               </>
             ) : mold === 'siamese' ? (
               <>
