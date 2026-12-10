@@ -173,6 +173,174 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
       }
     };
 
+    let subsurfaceCanvas: HTMLCanvasElement | null = null;
+    let subsurfaceY = 0;
+
+    const rebuildSubsurfaceCache = () => {
+      const startY = Math.max(0, earthBottomY - Math.round(2 * pxUnit));
+      const subH = Math.max(4, height - startY);
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.ceil(width));
+      off.height = Math.max(1, Math.ceil(subH));
+      const octx = off.getContext('2d');
+      if (!octx) return;
+      octx.imageSmoothingEnabled = false;
+
+      const u = Math.max(2, Math.round(pxUnit));
+      const rowToY = (logicalRow: number) =>
+        Math.round(logicalRow * pxUnit) - startY;
+
+      // Base soil strata bands matching /assets/v3/panorama_1x.png (x = 0, y = 235..270)
+      const strataBands: ReadonlyArray<{
+        r0: number;
+        r1: number;
+        bg: string;
+        specks: readonly string[];
+      }> = [
+        { r0: 235, r1: 243, bg: '#181822', specks: ['#1e1c26', '#12131c'] },
+        { r0: 243, r1: 257, bg: '#12151f', specks: ['#171a26', '#0e111a'] },
+        { r0: 257, r1: 266, bg: '#0d1018', specks: ['#11141e', '#0a0c13'] },
+        { r0: 266, r1: 268, bg: '#090b11', specks: ['#0a0c13'] },
+        { r0: 268, r1: 270, bg: '#07090d', specks: [] },
+      ];
+
+      for (const band of strataBands) {
+        const y0 = Math.max(0, rowToY(band.r0));
+        const y1 = Math.min(subH, rowToY(band.r1));
+        if (y1 <= y0) continue;
+        octx.fillStyle = band.bg;
+        octx.fillRect(0, y0, width, y1 - y0);
+
+        if (band.specks.length > 0) {
+          const colsS = Math.ceil(width / u);
+          for (let py = y0; py < y1; py += u) {
+            const rowSeed = Math.floor((py + startY) / u);
+            for (let cx = 0; cx < colsS; cx++) {
+              const distFromRight = colsS - 1 - cx;
+              const h = hash2D(distFromRight + 19, rowSeed + 53);
+              if (h > 0.62) {
+                octx.fillStyle = band.specks[Math.floor(h * 17) % band.specks.length];
+                octx.fillRect(cx * u, py, u, u);
+              }
+            }
+          }
+        }
+      }
+
+      // 4 staggered buried winter slate-stone courses anchored cleanly to the right seam
+      const courses: ReadonlyArray<{
+        r0: number;
+        hRows: number;
+        stepRows: number;
+        stagger: number;
+        body: string;
+        altBody: string;
+        hi: string;
+        shadow: string;
+        skipChance: number;
+      }> = [
+        {
+          r0: 236,
+          hRows: 4,
+          stepRows: 12,
+          stagger: 2,
+          body: '#342c32',
+          altBody: '#2b242c',
+          hi: '#3f363d',
+          shadow: '#121118',
+          skipChance: 0.12,
+        },
+        {
+          r0: 242,
+          hRows: 5,
+          stepRows: 13,
+          stagger: 7,
+          body: '#282b38',
+          altBody: '#1b1e2a',
+          hi: '#343948',
+          shadow: '#0e1018',
+          skipChance: 0.16,
+        },
+        {
+          r0: 250,
+          hRows: 6,
+          stepRows: 15,
+          stagger: 4,
+          body: '#202532',
+          altBody: '#191e2a',
+          hi: '#2c3242',
+          shadow: '#0b0d14',
+          skipChance: 0.18,
+        },
+        {
+          r0: 258,
+          hRows: 5,
+          stepRows: 16,
+          stagger: 9,
+          body: '#181d29',
+          altBody: '#141822',
+          hi: '#222938',
+          shadow: '#090b11',
+          skipChance: 0.24,
+        },
+      ];
+
+      for (let cIdx = 0; cIdx < courses.length; cIdx++) {
+        const c = courses[cIdx];
+        const ry = rowToY(c.r0);
+        const rh = Math.max(u * 2, Math.round(c.hRows * pxUnit));
+        const stepPx = Math.max(u * 6, Math.round(c.stepRows * pxUnit));
+        const stagPx = Math.round(c.stagger * pxUnit);
+
+        for (let fromRight = -stagPx; fromRight < width + stepPx; fromRight += stepPx) {
+          const colId = Math.floor((fromRight + stagPx) / stepPx);
+          const n1 = hash2D(colId + 41 + cIdx * 17, cIdx + 7);
+          const n2 = hash2D(colId + 89 + cIdx * 23, cIdx + 29);
+          if (n1 < c.skipChance) continue;
+
+          const bw = Math.max(u * 4, Math.round(stepPx - u * (2.2 + n2 * 1.4)));
+          const bx = Math.round(width - fromRight - stepPx + Math.round((n1 - 0.5) * u));
+          if (bx + bw < 0 || bx > width) continue;
+
+          // Rounded pixel slate block (clipped corners by 1 logical pixel unit)
+          octx.fillStyle = n2 > 0.52 ? c.body : c.altBody;
+          octx.fillRect(bx + u, ry, Math.max(u, bw - u * 2), rh);
+          octx.fillRect(bx, ry + u, bw, Math.max(u, rh - u * 2));
+
+          // Crisp 1-unit cool top bevel highlight
+          octx.fillStyle = c.hi;
+          octx.fillRect(bx + u, ry, Math.max(u, bw - u * 2), u);
+
+          // Crisp 1-unit deep underside shadow
+          octx.fillStyle = c.shadow;
+          octx.fillRect(bx + u, ry + rh, Math.max(u, bw - u * 2), u);
+        }
+      }
+
+      // Subtle scattered frost-blue winter mineral flecks (matching Act 1 buried frost glints)
+      const fleckCount = Math.max(3, Math.floor(width / (pxUnit * 64)));
+      for (let f = 0; f < fleckCount; f++) {
+        const nx = hash2D(f + 13, 97);
+        const ny = hash2D(f + 47, 131);
+        const fx = Math.round(width - (nx * 0.92 + 0.04) * width);
+        const fy = rowToY(247 + Math.floor(ny * 13));
+        octx.fillStyle = '#6080a0';
+        octx.fillRect(fx, fy, u, u);
+        octx.fillStyle = '#8eb2d2';
+        octx.fillRect(fx + u, fy, u, u);
+        octx.fillStyle = '#405872';
+        octx.fillRect(fx, fy + u, u, u);
+      }
+
+      // Strict #07090d fade on very bottom 2 logical rows so viewport bottom never clips mid-stone
+      const bottomFadeY = Math.max(0, rowToY(268));
+      octx.fillStyle = '#07090d';
+      octx.fillRect(0, bottomFadeY, width, Math.max(0, subH - bottomFadeY));
+
+      subsurfaceCanvas = off;
+      subsurfaceY = startY;
+    };
+
     const applyCanvasSize = (preserveSnow: boolean) => {
       const nextW = Math.max(320, container.clientWidth || window.innerWidth);
       const nextH = Math.max(320, container.clientHeight || window.innerHeight);
@@ -190,6 +358,7 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
       ctx.imageSmoothingEnabled = false;
 
       recomputeMetrics();
+      rebuildSubsurfaceCache();
       cols = Math.ceil(width / CELL_SIZE) + 1;
       heights = new Float32Array(cols);
       smoothBuf = new Float32Array(cols);
@@ -475,15 +644,23 @@ export const OpeningSnowCanvas: FC<OpeningSnowCanvasProps> = ({
       // 1. Clear full canvas so live L1/L2 parallax night sky shines seamlessly through above ground
       ctx.clearRect(0, 0, width, height);
 
-      // 2. Organic warm-charcoal pixel cobblestone cutaway earth (y = 221/270 .. 236/270)
+      // 2. Strictly opaque #07090d cutaway mask BELOW earthBottomY so stars/moon never show underneath
       const earthAlpha = readyRef.current
         ? 1
         : clamp(Math.pow(elapsedMs / INTRO_DURATION_MS, 0.75) * 1.15, 0, 1);
-      drawCobblestoneCutaway(earthAlpha);
-
-      // 3. Strictly opaque #07090d cutaway mask BELOW earthBottomY so stars/moon never show underneath
       ctx.fillStyle = '#07090d';
       ctx.fillRect(0, earthBottomY, width, height - earthBottomY);
+
+      // 3. Layered 16-bit winter subsurface soil & buried slate stones matching Act 1 cutaway
+      if (subsurfaceCanvas && earthAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = earthAlpha;
+        ctx.drawImage(subsurfaceCanvas, 0, subsurfaceY);
+        ctx.restore();
+      }
+
+      // 4. Organic warm-charcoal pixel cobblestone cutaway earth (y = 221/270 .. 236/270)
+      drawCobblestoneCutaway(earthAlpha);
 
       // 4. Update & draw crisp sharp 16-bit square pixel snowflakes (3px..5px)
       const breezeRadius = 138;

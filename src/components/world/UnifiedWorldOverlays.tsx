@@ -4,6 +4,7 @@ import {
   FRIDGE_MEMORIES,
   SIAMESE_CAT_QUOTES,
   WHITE_DOG_QUOTES,
+  ZHU_SHIXUAN_QUOTES,
 } from '../../data/friends';
 import type { BgmMode, FriendLetter, OrnamentId, SnowmanOutfit } from '../../types';
 import { BalconyFireworksCanvas } from '../BalconyFireworksCanvas';
@@ -75,20 +76,21 @@ const BGM_MODE_LABELS: Record<BgmMode, string> = {
 };
 
 const FRIDGE_POLAROID_POSITIONS: ReadonlyArray<{ left: string; top: string }> = [
-  { left: '48%', top: '6%' },
-  { left: '8%', top: '45%' },
-  { left: '52%', top: '42%' },
-  { left: '26%', top: '72%' },
+  { left: '8%', top: '6%' },
+  { left: '54%', top: '7%' },
+  { left: '7%', top: '42%' },
+  { left: '53%', top: '40%' },
+  { left: '12%', top: '69%' },
 ];
 
-// Clean open spots on the white fridge door (upper-left freezer & lower-right door)
+// Clean open spots on the white fridge door for user-uploaded pixel Polaroids
 const FRIDGE_CUSTOM_POLAROID_SLOTS: ReadonlyArray<{
   left: string;
   top: string;
   width: string;
 }> = [
-  { left: '18%', top: '8%', width: '26%' },
-  { left: '68%', top: '71%', width: '27%' },
+  { left: '56%', top: '69%', width: '33%' },
+  { left: '34%', top: '23%', width: '27%' },
 ];
 
 const LAMP_SNOW_OFFSETS: ReadonlyArray<{
@@ -688,6 +690,13 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
   const [pcPulseKey, setPcPulseKey] = useState(0);
   const [pcBubble, setPcBubble] = useState(false);
 
+  // Act 5: Roommate 朱世轩 (Fitness & Java, Attic Study)
+  const [zhuQuoteIdx, setZhuQuoteIdx] = useState(0);
+  const [zhuBubble, setZhuBubble] = useState<string | null>(null);
+  const [zhuBouncing, setZhuBouncing] = useState(false);
+  const [zhuSparksKey, setZhuSparksKey] = useState(0);
+  const [zhuSparksActive, setZhuSparksActive] = useState(false);
+
   // Act 5: Snow Globe & Balcony Firework Crate salvo
   const [globeShaking, setGlobeShaking] = useState(false);
   const [globeSwirlKey, setGlobeSwirlKey] = useState(0);
@@ -906,6 +915,20 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
     setPcBubble(true);
     scheduleNamedTimer('pcPulse', () => setPcPulsing(false), 1350);
     scheduleNamedTimer('pcBubble', () => setPcBubble(false), 3000);
+  };
+
+  const handleZhuClick = () => {
+    playSfx('globe_chime');
+    const quote = ZHU_SHIXUAN_QUOTES[zhuQuoteIdx % ZHU_SHIXUAN_QUOTES.length];
+    setZhuQuoteIdx((i) => (i + 1) % ZHU_SHIXUAN_QUOTES.length);
+    setZhuBubble(quote);
+    setZhuBouncing(false);
+    scheduleNamedTimer('zhuBounceStart', () => setZhuBouncing(true), 10);
+    scheduleNamedTimer('zhuBounceEnd', () => setZhuBouncing(false), 580);
+    setZhuSparksKey((k) => k + 1);
+    setZhuSparksActive(true);
+    scheduleNamedTimer('zhuSparks', () => setZhuSparksActive(false), 1100);
+    scheduleNamedTimer('zhuBubble', () => setZhuBubble(null), 4000);
   };
 
   const handleSnowGlobeClick = () => {
@@ -1503,7 +1526,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
         {!cocoaBubble && <span className="world-hint">热可可 · 丢棉花糖</span>}
       </button>
 
-      {/* 14. Snow-White Vintage Fridge with 4 Mini 16-bit Polaroids */}
+      {/* 14. Snow-White Vintage Fridge with 5 Mini 16-bit Polaroids */}
       <div
         role="region"
         aria-label="复古冰箱回忆照片墙"
@@ -1513,7 +1536,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           zIndex: 18,
         }}
       >
-        {FRIDGE_MEMORIES.slice(0, 4).map((mem, idx) => {
+        {FRIDGE_MEMORIES.slice(0, FRIDGE_POLAROID_POSITIONS.length).map((mem, idx) => {
           const pos = FRIDGE_POLAROID_POSITIONS[idx];
           return (
             <button
@@ -1528,7 +1551,7 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
               style={{
                 left: pos.left,
                 top: pos.top,
-                width: '39%',
+                width: '36%',
               }}
             >
               <span
@@ -1663,8 +1686,8 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
             }}
             aria-label={`还有 ${overflowCustomCount} 张自定义像素回忆`}
             style={{
-              left: '19%',
-              top: '26.5%',
+              left: '60%',
+              top: '91%',
               padding: '1px 4px',
               backgroundColor: '#07090d',
               border: '1px solid #1ee683',
@@ -2199,6 +2222,147 @@ export const UnifiedWorldOverlays: React.FC<UnifiedWorldOverlaysProps> = ({
           }}
         />
       </div>
+
+      {/* 23c. Roommate 朱世轩 (Fitness 💪 & Java ☕, freshly finished 考研, Attic Study) */}
+      <button
+        type="button"
+        className="world-hotspot"
+        style={{ ...box(1660, 139, 38, 69), zIndex: zhuBubble ? 38 : 20 }}
+        onClick={handleZhuClick}
+        aria-label="室友 · 朱世轩（健身 & Java）"
+      >
+        <span
+          className="sprite-shadow"
+          style={{ width: '68%', left: '16%', bottom: '-1%' }}
+          aria-hidden="true"
+        />
+        <img
+          src={assetUrl('assets/v3/friend_zhushixuan.png')}
+          alt="室友朱世轩"
+          className={`pixel-art ${zhuBouncing ? 'anim-happy-bounce' : ''}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            pointerEvents: 'none',
+            display: 'block',
+          }}
+        />
+        {/* Subtle rising 16-bit Java coffee steam wisps above his white mug */}
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: '58%',
+            top: '44%',
+            width: '2px',
+            height: '4px',
+            backgroundColor: '#f4f7fb',
+            pointerEvents: 'none',
+            animation: 'uwoCocoaSteam 2.4s steps(5, end) -0.3s infinite',
+          }}
+        />
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: '64%',
+            top: '46%',
+            width: '2px',
+            height: '3px',
+            backgroundColor: '#f23f50',
+            pointerEvents: 'none',
+            animation: 'uwoCocoaSteam 2.8s steps(5, end) -1.4s infinite',
+          }}
+        />
+        {/* Crisp click sparks & floating pixel Java/Fitness tag */}
+        {zhuSparksActive && (
+          <span
+            key={zhuSparksKey}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              overflow: 'visible',
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                left: '52%',
+                top: '-6px',
+                padding: '2px 5px',
+                backgroundColor: '#07090d',
+                border: '1px solid #f23f50',
+                color: '#f4f7fb',
+                fontFamily: 'var(--font-pixel)',
+                fontSize: '10px',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                animation: 'uwoFloatBadge 0.95s steps(8, end) forwards',
+              }}
+            >
+              JAVA +1
+            </span>
+            <span
+              style={
+                {
+                  '--uwo-dx': '-18px',
+                  '--uwo-dy': '-22px',
+                  position: 'absolute',
+                  left: '26%',
+                  top: '38%',
+                  width: '4px',
+                  height: '4px',
+                  backgroundColor: '#1ee683',
+                  border: '1px solid #07090d',
+                  animation: 'uwoPixelBurst 0.8s steps(7, end) forwards',
+                } as React.CSSProperties
+              }
+            />
+            <span
+              style={
+                {
+                  '--uwo-dx': '20px',
+                  '--uwo-dy': '-20px',
+                  position: 'absolute',
+                  left: '72%',
+                  top: '44%',
+                  width: '4px',
+                  height: '4px',
+                  backgroundColor: '#f23f50',
+                  border: '1px solid #07090d',
+                  animation: 'uwoPixelBurst 0.85s steps(7, end) 0.06s forwards',
+                } as React.CSSProperties
+              }
+            />
+            <span
+              style={
+                {
+                  '--uwo-dx': '0px',
+                  '--uwo-dy': '-28px',
+                  position: 'absolute',
+                  left: '50%',
+                  top: '18%',
+                  width: '3px',
+                  height: '3px',
+                  backgroundColor: '#f4f7fb',
+                  border: '1px solid #07090d',
+                  animation: 'uwoPixelBurst 0.78s steps(7, end) 0.04s forwards',
+                } as React.CSSProperties
+              }
+            />
+          </span>
+        )}
+        {zhuBubble && (
+          <span className="px-bubble" style={{ left: '78%' }}>
+            {zhuBubble}
+          </span>
+        )}
+        {!zhuBubble && <span className="world-hint">室友 · 朱世轩（健身 & Java）</span>}
+      </button>
 
       {/* 24. Christmas Snow Globe */}
       <button
